@@ -72,6 +72,7 @@ templ SellerItemPage(s Shell, v ItemForm) {
 								@Field(F{ID: "item-extended", Name: "extended", Label: s.T("ui.seller.f_extended"), Type: "number", Min: "0", Step: "0.01", Value: minorInput(v.Item.Meta.Extended), Hint: s.T("ui.seller.f_extended_hint")})
 							}
 							@Field(F{ID: "item-regular", Name: "regular", Label: s.T("ui.seller.f_regular"), Type: "number", Min: "0", Step: "0.01", Value: regularInput(v.Item.Meta.Regular), Hint: s.T("ui.seller.f_regular_hint")})
+							@PricingFields("item", pricingOf(v.Item.Meta.Pricing), s)
 							@Submit(s.T("ui.common.save"))
 						}
 					}

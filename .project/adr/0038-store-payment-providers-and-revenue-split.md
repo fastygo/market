@@ -64,3 +64,16 @@ share is not in the ledger.
   resolver, not with a second global gateway.
 - The partner share is not yet in the ledger; payouts to partners stay
   manual (ADR-0035) and use the computed balance.
+
+## Addendum (2026-11-30): optional affiliate program per item
+
+- `products.affiliate_enabled` (bool, migration `1764000017`; every
+  existing item and every new item starts with `true`). Flagship items
+  turn it off in the seller item form or in `/editor/freezes`.
+- When an order contains an item with the program off, checkout drops
+  the partner attribution (`ordering.AffiliateReferral`): no partner share
+  is computed or attributed for it. The partner cabinet has one site link
+  and no per-item links, so there is nothing to hide.
+- Partner rates: new partners start at 30% (`cabinet.PartnerDefaultBPS`);
+  migration `1764000018` moves partners still at the old 10% default to
+  30% and keeps every other (custom) rate.

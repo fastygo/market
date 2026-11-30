@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"github.com/fastygo/market/internal/authoring"
 	"github.com/fastygo/market/internal/freeze"
 	"github.com/fastygo/market/ui/design"
 	"github.com/ui8kit/codegen/generated/templ/ui/box"
@@ -27,11 +28,17 @@ templ FreezeCard(s Shell, v ProductView) {
 					{ s.T("ui.freeze.intro_price") }
 				}
 				@design.Text(design.TextProps{Class: "text-2xl font-bold", TextProps: text.TextProps{Attrs: templ.Attributes{"data-intro-price": ""}}}) {
-					{ Money(o.Price) }
+					{ ItemMoney(s, v.P, o.Price) }
 				}
 				if o.Regular.Minor > 0 {
 					@design.Text(design.TextProps{Size: "sm", Tone: "muted", TextProps: text.TextProps{Attrs: templ.Attributes{"data-regular-price": ""}}}) {
-						{ tplN(s.T("ui.freeze.regular_from"), Money(o.Regular), introEnd(v.P.IntroUntil)) }
+						{ tplN(s.T("ui.freeze.regular_from"), ItemMoney(s, v.P, o.Regular), introEnd(v.P.IntroUntil)) }
+					}
+				}
+				@PriceNoteText(PriceNote(s, v.P))
+				if v.P.PriceFrom {
+					@design.Text(design.TextProps{Size: "xs", Tone: "muted", TextProps: text.TextProps{Attrs: templ.Attributes{"data-from-frozen": ""}}}) {
+						{ s.T("ui.freeze.from_frozen") }
 					}
 				}
 			}
@@ -78,10 +85,15 @@ templ FreezeNoticePage(s Shell, v FreezeNoticeView) {
 								{ it.Title }
 							}
 							@design.Text(design.TextProps{Class: "font-bold", TextProps: text.TextProps{}}) {
-								{ Money(it.Price) }
+								{ freezeItemMoney(s, it) }
 							}
 						}
 					}
+				}
+			}
+			if anyFrom(v.Items) {
+				@design.Text(design.TextProps{Size: "sm", Tone: "muted", TextProps: text.TextProps{Attrs: templ.Attributes{"data-from-frozen": ""}}}) {
+					{ s.T("ui.freeze.from_frozen") }
 				}
 			}
 			if v.Token != "" {
@@ -104,7 +116,7 @@ templ EditorFreezesPage(s Shell, v FreezeQueueView) {
 			@Head(s.T("ui.editor.freezes"), []string{s.T("ui.editor.freezes_meta")}, nil)
 			@Panel(s.T("ui.freeze.items_title"), s.T("ui.freeze.items_lead")) {
 				@Rows(saleItemRows(s, v.Items), s.T("ui.editor.empty"), func(i int) templ.Component {
-					return saleSwitch(s, v, v.Items[i])
+					return saleActions(s, v, v.Items[i])
 				})
 			}
 			@design.Tabs(design.TabsProps{Label: s.T("ui.a11y.tabs"), Current: v.Status, Items: freezeTabs(s, v.Status)})
@@ -146,5 +158,41 @@ templ SaleModePanel(s Shell, v ItemForm) {
 		@design.Text(design.TextProps{Size: "xs", Tone: "muted", TextProps: text.TextProps{}}) {
 			{ s.T("ui.seller.sale_hint") }
 		}
+	}
+}
+
+// PricingFields are the item price flags (ADR-0037, ADR-0038) in the
+// seller item form and the editor list.
+templ PricingFields(prefix string, p authoring.Pricing, s Shell) {
+	@Hidden("pricing", "1")
+	@Check(F{ID: prefix + "-affiliate", Name: "affiliate", Label: s.T("ui.pricing.affiliate")}, p.Affiliate)
+	@Check(F{ID: prefix + "-price-from", Name: "price_from", Label: s.T("ui.pricing.from")}, p.From)
+	@Field(F{ID: prefix + "-price-note", Name: "price_note", Label: s.T("ui.pricing.note"), Value: noteValue(s, p), Placeholder: s.T("ui.pricing.default_note"), MaxLen: authoring.MaxPriceNote, Hint: s.T("ui.pricing.note_hint")})
+}
+
+// itemPricing is the editor form of one item's price flags.
+templ itemPricing(s Shell, v FreezeQueueView, it freeze.SaleItem) {
+	@design.Box(design.BoxProps{Class: "flex w-full flex-col gap-3 md:w-80", BoxProps: box.BoxProps{Attrs: templ.Attributes{"data-pricing": it.ProductID}}}) {
+		@PostForm("/editor/freezes", v.CSRF, s.T("ui.pricing.title")) {
+			@Hidden("product", it.ProductID)
+			@PricingFields("pricing-"+it.ProductID, authoring.Pricing{Affiliate: it.Affiliate, From: it.PriceFrom, Note: it.PriceNote}, s)
+			@Submit(s.T("ui.common.save"))
+		}
+	}
+}
+
+// PriceNoteText is the small muted note under an item price.
+templ PriceNoteText(note string) {
+	if note != "" {
+		@design.Text(design.TextProps{Size: "xs", Tone: "muted", TextProps: text.TextProps{Attrs: templ.Attributes{"data-price-note": ""}}}) {
+			{ note }
+		}
+	}
+}
+
+templ saleActions(s Shell, v FreezeQueueView, it freeze.SaleItem) {
+	@design.Stack(design.StackProps{Class: "items-end gap-3", BoxProps: box.BoxProps{}}) {
+		@saleSwitch(s, v, it)
+		@itemPricing(s, v, it)
 	}
 }

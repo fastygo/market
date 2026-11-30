@@ -3,6 +3,8 @@ package pb_test
 import (
 	"context"
 	"errors"
+	"github.com/fastygo/market/internal/authoring"
+	"strings"
 	"testing"
 	"time"
 
@@ -188,5 +190,39 @@ func TestFreezeRefusesFreeItems(t *testing.T) {
 	p, err := (&pb.Catalog{App: r.app}).Product(context.Background(), "RUB", "aurora-theme")
 	if err != nil || p.OnSale || p.FreezeOnly() {
 		t.Fatalf("free item: %v on_sale=%v freeze_only=%v price=%d", err, p.OnSale, p.FreezeOnly(), p.Price.Minor)
+	}
+}
+
+// Price flags (ADR-0037, ADR-0038): a flagship item without the partner
+// program and with a "from" price and a note.
+func TestItemPricingFlags(t *testing.T) {
+	r, fz, prodID := freezeRig(t)
+	ctx := context.Background()
+	cat := &pb.Catalog{App: r.app}
+	p, _ := cat.Product(ctx, "RUB", "aurora-theme")
+	if !p.Affiliate || p.PriceFrom || p.PriceNote != "" {
+		t.Fatalf("defaults %+v", p)
+	}
+	if err := fz.SetPricing(ctx, prodID, authoring.Pricing{From: true, Note: "  <b>Setup</b> included  "}); err != nil {
+		t.Fatal(err)
+	}
+	p, _ = cat.Product(ctx, "RUB", "aurora-theme")
+	if p.Affiliate || !p.PriceFrom || p.PriceNote != "<b>Setup</b> included" {
+		t.Fatalf("flags %+v", p)
+	}
+	offer, _ := r.app.FindFirstRecordByFilter("offers", "product = {:p} && license_type = 'regular'", dbx.Params{"p": prodID})
+	offers, err := (&pb.Orders{App: r.app}).Offers(ctx, []string{offer.Id})
+	if err != nil || len(offers) != 1 || offers[0].Affiliate {
+		t.Fatalf("offer affiliate: %v %+v", err, offers)
+	}
+	if ordering.AffiliateReferral(offers, map[string]any{"partner": "x"}) != nil {
+		t.Fatal("flagship order keeps the partner")
+	}
+	if err := fz.SetPricing(ctx, prodID, authoring.Pricing{Note: strings.Repeat("a", 201)}); !errors.Is(err, freeze.ErrBadRequest) {
+		t.Fatalf("long note: %v", err)
+	}
+	out, err := fz.Request(ctx, freeze.Request{Email: "from@example.com", ProductSlug: "aurora-theme"})
+	if err != nil || !out.Item.From {
+		t.Fatalf("freeze of a from price: %v %+v", err, out.Item)
 	}
 }

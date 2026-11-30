@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"github.com/fastygo/market/internal/authoring"
 	"strconv"
 	"time"
 
@@ -46,7 +47,7 @@ func freezeRows(s Shell, fs []freeze.Freeze) []Row {
 	for _, f := range fs {
 		row := Row{Title: f.Email, Meta: fmtDate(f.Created), Badge: freezeStatus(s, f.Status), Tone: statusTone(f.Status)}
 		for _, it := range f.Items {
-			row.Lines = append(row.Lines, it.Title+" \u00b7 "+Money(it.Price))
+			row.Lines = append(row.Lines, it.Title+" \u00b7 "+freezeItemMoney(s, it))
 		}
 		switch f.Status {
 		case freeze.Pending:
@@ -85,7 +86,7 @@ func freezeActions(f freeze.Freeze) []string {
 func saleItemRows(s Shell, items []freeze.SaleItem) []Row {
 	out := make([]Row, 0, len(items))
 	for _, it := range items {
-		row := Row{Title: it.Title, Href: ProductHref(it.Slug), Meta: it.Seller + " \u00b7 " + Money(it.Price),
+		row := Row{Title: it.Title, Href: ProductHref(it.Slug), Meta: it.Seller + " \u00b7 " + pickStr(it.PriceFrom, s.T("ui.product.from")+" ", "") + Money(it.Price),
 			Badge: modeLabel(s, it.Mode), Tone: pickStr(it.Mode == freeze.ModeOnSale, "success", "warning")}
 		row.Lines = append(row.Lines, tpl(s.T("ui.freeze.active_n"), strconv.Itoa(it.Freezes)))
 		out = append(out, row)
@@ -137,4 +138,36 @@ func freezeTabs(s Shell, current string) []design.TabItem {
 		out = append(out, design.TabItem{ID: v, Label: freezeStatus(s, v), Href: "/editor/freezes?status=" + v})
 	}
 	return out
+}
+
+func freezeItemMoney(s Shell, it freeze.Item) string {
+	if it.From {
+		return s.T("ui.product.from") + " " + Money(it.Price)
+	}
+	return Money(it.Price)
+}
+
+func anyFrom(items []freeze.Item) bool {
+	for _, it := range items {
+		if it.From {
+			return true
+		}
+	}
+	return false
+}
+
+func pricingOf(p *authoring.Pricing) authoring.Pricing {
+	if p == nil {
+		return authoring.DefaultPricing
+	}
+	return *p
+}
+
+// noteValue prefills the default note when the price is a "from" price
+// and the item has no note yet (owner-approved text, editable).
+func noteValue(s Shell, p authoring.Pricing) string {
+	if p.Note == "" && p.From {
+		return s.T("ui.pricing.default_note")
+	}
+	return p.Note
 }

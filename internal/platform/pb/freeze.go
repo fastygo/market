@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/fastygo/market/internal/authoring"
 	"strings"
 	"time"
 
@@ -83,7 +84,7 @@ func (f *Freezes) Request(ctx context.Context, req freeze.Request) (freeze.Outco
 		}
 		out.Kind, out.Token, out.Expiry = freeze.OutcomeConfirm, token, now.Add(freeze.TokenTTL)
 		out.Item = freeze.Item{ProductID: p.Id, ProductSlug: p.GetString("slug"), Title: p.GetString("title"), License: "regular",
-			Price: money.Money{Minor: int64(offer.GetInt("price_minor")), Currency: offer.GetString("currency")}}
+			Price: money.Money{Minor: int64(offer.GetInt("price_minor")), Currency: offer.GetString("currency")}, From: p.GetBool("price_from")}
 		return nil
 	})
 	return out, err
@@ -97,14 +98,16 @@ func freezeItems(app core.App, freezeID string) []freeze.Item {
 		License  string `db:"license_type"`
 		Price    int64  `db:"price_minor"`
 		Currency string `db:"currency"`
+		From     bool   `db:"price_from"`
 	}
-	_ = app.DB().NewQuery(`SELECT i.product, COALESCE(p.slug, '') AS slug, COALESCE(p.title, '') AS title, i.license_type, i.price_minor, i.currency
+	_ = app.DB().NewQuery(`SELECT i.product, COALESCE(p.slug, '') AS slug, COALESCE(p.title, '') AS title, i.license_type, i.price_minor, i.currency,
+		COALESCE(p.price_from, FALSE) AS price_from
 		FROM price_freeze_items i LEFT JOIN products p ON p.id = i.product WHERE i.freeze = {:f} ORDER BY i.created`).
 		Bind(dbx.Params{"f": freezeID}).All(&rows)
 	out := make([]freeze.Item, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, freeze.Item{ProductID: r.Product, ProductSlug: r.Slug, Title: r.Title, License: r.License,
-			Price: money.Money{Minor: r.Price, Currency: r.Currency}})
+			Price: money.Money{Minor: r.Price, Currency: r.Currency}, From: r.From})
 	}
 	return out
 }
@@ -396,8 +399,12 @@ func (f *Freezes) SaleItems(ctx context.Context) ([]freeze.SaleItem, error) {
 		Price    int64  `db:"price"`
 		Currency string `db:"currency"`
 		Freezes  int    `db:"freezes"`
+		Aff      bool   `db:"affiliate_enabled"`
+		From     bool   `db:"price_from"`
+		Note     string `db:"price_note"`
 	}
 	err := f.App.DB().NewQuery(`SELECT p.id, p.slug, p.title, COALESCE(s.display_name, '') AS seller,
+		COALESCE(p.affiliate_enabled, FALSE) AS affiliate_enabled, COALESCE(p.price_from, FALSE) AS price_from, COALESCE(p.price_note, '') AS price_note,
 		CASE WHEN p.sale_mode = 'on_sale' THEN 'on_sale' ELSE 'freeze_only' END AS mode,
 		COALESCE((SELECT o.price_minor FROM offers o WHERE o.product = p.id AND o.license_type = 'regular' AND o.active = TRUE LIMIT 1), 0) AS price,
 		COALESCE((SELECT o.currency FROM offers o WHERE o.product = p.id AND o.license_type = 'regular' AND o.active = TRUE LIMIT 1), 'RUB') AS currency,
@@ -407,7 +414,20 @@ func (f *Freezes) SaleItems(ctx context.Context) ([]freeze.SaleItem, error) {
 	out := make([]freeze.SaleItem, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, freeze.SaleItem{ProductID: r.ID, Slug: r.Slug, Title: r.Title, Seller: r.Seller, Mode: r.Mode,
-			Price: money.Money{Minor: r.Price, Currency: r.Currency}, Freezes: r.Freezes})
+			Price: money.Money{Minor: r.Price, Currency: r.Currency}, Freezes: r.Freezes, Affiliate: r.Aff, PriceFrom: r.From, PriceNote: r.Note})
 	}
 	return out, err
+}
+
+// SetPricing sets the price flags of an item (editor, ADR-0037/0038).
+func (f *Freezes) SetPricing(ctx context.Context, productID string, p authoring.Pricing) error {
+	if err := validPricing(&p); err != nil {
+		return freeze.ErrBadRequest
+	}
+	rec, err := f.App.FindRecordById("products", productID)
+	if err != nil {
+		return freeze.ErrNotFound
+	}
+	applyPricing(rec, p)
+	return f.App.SaveWithContext(ctx, rec)
 }

@@ -76,6 +76,7 @@ const (
 type Item struct {
 	ProductID, ProductSlug, Title, License string
 	Price                                  money.Money
+	From                                   bool // the price is a "from" price (price_from)
 }
 
 // Freeze is one freeze with its lines.
@@ -122,4 +123,7 @@ type SaleItem struct {
 	ProductID, Slug, Title, Seller, Mode string
 	Price                                money.Money
 	Freezes                              int
+	// price flags of the item (ADR-0037, ADR-0038)
+	Affiliate, PriceFrom bool
+	PriceNote            string
 }

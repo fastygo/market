@@ -240,3 +240,14 @@ func TestPriceSaleModeAndFrozenPrice(t *testing.T) {
 		t.Fatalf("min(frozen, current) expected, got %d", lines[0].UnitPrice)
 	}
 }
+
+func TestAffiliateReferral(t *testing.T) {
+	ref := map[string]any{"partner": "p1"}
+	on, off := Offer{Affiliate: true}, Offer{}
+	if AffiliateReferral([]Offer{on}, ref) == nil {
+		t.Fatal("affiliate item lost the referral")
+	}
+	if AffiliateReferral([]Offer{on, off}, ref) != nil {
+		t.Fatal("flagship item kept the referral")
+	}
+}

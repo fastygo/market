@@ -352,6 +352,7 @@ func (s *Service) Checkout(ctx context.Context, req CheckoutRequest) (OrderView,
 	if err != nil {
 		return OrderView{}, err
 	}
+	req.Referral = AffiliateReferral(offers, req.Referral)
 	if tot.Sum == 0 {
 		return s.checkoutFree(ctx, req, sf, offers, lines, tot, terms, now)
 	}
@@ -786,4 +787,16 @@ func (s *Service) IssueTaxDoc(ctx context.Context, id string) error {
 		return callErr
 	}
 	return nil
+}
+
+// AffiliateReferral drops the partner attribution when an item of the
+// order has no affiliate program (flagship items, ADR-0038): no partner
+// share is computed or attributed for it.
+func AffiliateReferral(offers []Offer, ref map[string]any) map[string]any {
+	for _, o := range offers {
+		if !o.Affiliate {
+			return nil
+		}
+	}
+	return ref
 }

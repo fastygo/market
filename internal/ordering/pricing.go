@@ -35,6 +35,9 @@ type Offer struct {
 	// OnSale is false for an item in freeze_only mode (ADR-0037): it
 	// cannot be bought yet.
 	OnSale bool
+	// Affiliate is false for items without the partner program (ADR-0038):
+	// an order with such an item gets no partner attribution.
+	Affiliate bool
 	// FreezeID and Frozen are set by checkout when the buyer email has an
 	// active price freeze for this product and license.
 	FreezeID string

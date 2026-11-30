@@ -3,6 +3,7 @@ package screens
 import (
 	"github.com/a-h/templ"
 	selectfield "github.com/ui8kit/codegen/generated/templ/ui/select"
+	"strconv"
 )
 
 // F describes one form field.
@@ -12,6 +13,7 @@ type F struct {
 	Rows                                                  string
 	Options                                               []selectfield.SelectOptionItem
 	Min, Step                                             string
+	MaxLen                                                int
 }
 
 func hintID(f F) string {
@@ -25,6 +27,9 @@ func fieldAttrs(f F) templ.Attributes {
 	a := templ.Attributes{}
 	if f.Auto != "" {
 		a["autocomplete"] = f.Auto
+	}
+	if f.MaxLen > 0 {
+		a["maxlength"] = strconv.Itoa(f.MaxLen)
 	}
 	return a
 }

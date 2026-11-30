@@ -21,6 +21,7 @@ type FreezeStore interface {
 	Decide(ctx context.Context, id, action, by, note string) error
 	SetSaleMode(ctx context.Context, productID, mode string) (int, error)
 	SaleItems(ctx context.Context) ([]freeze.SaleItem, error)
+	SetPricing(ctx context.Context, productID string, p authoring.Pricing) error
 	ActiveLines(ctx context.Context, email string) ([]freeze.Line, error)
 }
 
@@ -236,7 +237,9 @@ func (h *Handler) editorFreezeDecide(w http.ResponseWriter, r *http.Request) {
 	store := h.Commerce.Cabinet.Freezes
 	var err error
 	key := "ui.editor.done"
-	if mode := r.PostFormValue("mode"); mode != "" {
+	if pr, sent := h.pricingOf(r); sent {
+		err = store.SetPricing(r.Context(), r.PostFormValue("product"), pr)
+	} else if mode := r.PostFormValue("mode"); mode != "" {
 		var n int
 		n, err = store.SetSaleMode(r.Context(), r.PostFormValue("product"), mode)
 		if err == nil && n > 0 {
@@ -279,4 +282,20 @@ func (h *Handler) sellerItemSale(w http.ResponseWriter, r *http.Request) {
 	default:
 		done(w, r, back, "ui.seller.sale_changed")
 	}
+}
+
+// pricingOf reads the price flags of an item form (ADR-0037, ADR-0038);
+// false when the form has none.
+// Switching price_from on with an empty note stores the default note
+// (owner-approved text in the instance locale), which stays editable.
+func (h *Handler) pricingOf(r *http.Request) (authoring.Pricing, bool) {
+	if r.PostFormValue("pricing") != "1" {
+		return authoring.Pricing{}, false
+	}
+	p := authoring.Pricing{Affiliate: r.PostFormValue("affiliate") == "1", From: r.PostFormValue("price_from") == "1",
+		Note: strings.TrimSpace(r.PostFormValue("price_note"))}
+	if p.From && p.Note == "" && h.Dict != nil {
+		p.Note = h.Dict.T("ui.pricing.default_note")
+	}
+	return p, true
 }

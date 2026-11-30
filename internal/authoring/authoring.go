@@ -65,7 +65,24 @@ type Meta struct {
 	// Regular is the regular-license price after the intro period
 	// (ADR-0037): 0 keeps the price, nil leaves the stored value.
 	Regular *int64
+	// Pricing are the item price flags; nil leaves the stored values (a new
+	// item takes DefaultPricing).
+	Pricing *Pricing
 }
+
+// Pricing are the per-item price flags: Affiliate enables the partner
+// program for the item (ADR-0038; flagship items have none), From shows
+// the price as "from" and Note is plain text under the price (ADR-0037).
+type Pricing struct {
+	Affiliate, From bool
+	Note            string
+}
+
+// MaxPriceNote is the longest price note.
+const MaxPriceNote = 200
+
+// DefaultPricing is the pricing of a new item.
+var DefaultPricing = Pricing{Affiliate: true}
 
 // Category is a selectable product category.
 type Category struct{ ID, Title string }

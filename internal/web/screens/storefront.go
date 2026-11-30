@@ -85,10 +85,31 @@ func priceFrom(s Shell, p catalog.Product) string {
 	if p.Price.Minor == 0 {
 		return s.T("ui.checkout.free")
 	}
-	if len(p.Offers) > 1 {
+	if len(p.Offers) > 1 || p.PriceFrom {
 		return s.T("ui.product.from") + " " + Money(p.Price)
 	}
 	return Money(p.Price)
+}
+
+// ItemMoney is a price of the item: "from" first when the item has a
+// "from" price (price_from, ADR-0037).
+func ItemMoney(s Shell, p catalog.Product, m money.Money) string {
+	if p.PriceFrom {
+		return s.T("ui.product.from") + " " + Money(m)
+	}
+	return Money(m)
+}
+
+// PriceNote is the note under the item price: the seller note, else the
+// default "from" note when the price is a "from" price.
+func PriceNote(s Shell, p catalog.Product) string {
+	if p.PriceNote != "" {
+		return p.PriceNote
+	}
+	if p.PriceFrom {
+		return s.T("ui.pricing.default_note")
+	}
+	return ""
 }
 
 func homeHero(s Shell, v HomeView, q string) design.HomeHeroProps {
@@ -191,7 +212,7 @@ func licenseLabel(s Shell, l string) string {
 func licenses(s Shell, p catalog.Product) []design.License {
 	out := make([]design.License, 0, len(p.Offers))
 	for _, o := range p.Offers {
-		price := Money(o.Price)
+		price := ItemMoney(s, p, o.Price)
 		if o.Price.Minor == 0 {
 			price = s.T("ui.checkout.free")
 		}
@@ -229,7 +250,7 @@ func buyLabel(s Shell, p catalog.Product) string {
 	if o.Price.Minor == 0 {
 		return s.T("ui.product.get_free")
 	}
-	return s.T("ui.product.buy") + " " + Money(o.Price)
+	return s.T("ui.product.buy") + " " + ItemMoney(s, p, o.Price)
 }
 
 func licensePicker(s Shell, v ProductView) design.LicensePickerProps {
@@ -398,8 +419,8 @@ func orderSummary(s Shell, v CheckoutPageView) design.OrderSummaryProps {
 	if f, ok := v.CV.Frozen[o.License]; ok && f < price.Minor {
 		price.Minor, frozen = f, true
 	}
-	total := Money(price)
-	pay := s.T("ui.checkout.pay") + " " + total
+	total := ItemMoney(s, v.P, price)
+	pay := s.T("ui.checkout.pay") + " " + Money(price)
 	if price.Minor == 0 {
 		total, pay = s.T("ui.checkout.free"), s.T("ui.product.get_free")
 	}
@@ -412,6 +433,9 @@ func orderSummary(s Shell, v CheckoutPageView) design.OrderSummaryProps {
 	}
 	rows = append(rows, design.Row{Label: s.T("ui.checkout.delivery"), Value: s.T("ui.checkout.delivery_value"), Tone: "muted"})
 	note := s.T("ui.checkout.note")
+	if pn := PriceNote(s, v.P); pn != "" {
+		note = pn + " " + note
+	}
 	if v.CV.FreezeNote {
 		note += " " + s.T("ui.checkout.freeze_note")
 	}

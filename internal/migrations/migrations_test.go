@@ -1,6 +1,8 @@
 package migrations_test
 
 import (
+	"fmt"
+	"github.com/fastygo/market/internal/migrations"
 	"testing"
 
 	"github.com/pocketbase/dbx"
@@ -311,5 +313,74 @@ func TestChiefEditorRoleMigration(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("values %v", f.Values)
+	}
+}
+
+func TestItemPricingFlagsAndPartnerRateMigrations(t *testing.T) {
+	app := pbtest.New(t)
+	products, _ := app.FindCollectionByNameOrId("products")
+	for _, f := range []string{"affiliate_enabled", "price_from", "price_note"} {
+		products.Fields.RemoveByName(f)
+	}
+	if err := app.Save(products); err != nil {
+		t.Fatal(err)
+	}
+	rerun(t, app, "1764000017_item_pricing_flags.go")
+	n := -1
+	if err := app.DB().NewQuery("SELECT COUNT(*) FROM products WHERE affiliate_enabled = FALSE").Row(&n); err != nil || n != 0 {
+		t.Fatalf("affiliate default: %v %d", err, n)
+	}
+	users, _ := app.FindCollectionByNameOrId("users")
+	partners, _ := app.FindCollectionByNameOrId("partners")
+	for i, rate := range []int{1000, 4000} {
+		u := core.NewRecord(users)
+		u.SetEmail(fmt.Sprintf("p%d@example.com", i))
+		u.SetPassword("test-password-123")
+		if err := app.Save(u); err != nil {
+			t.Fatal(err)
+		}
+		p := core.NewRecord(partners)
+		p.Load(map[string]any{"user": u.Id, "code": fmt.Sprintf("code%d", i), "status": "active", "rate_bps": rate})
+		if err := app.Save(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rerun(t, app, "1764000018_partner_rate_30.go")
+	var rates []struct {
+		Rate int `db:"rate_bps"`
+	}
+	if err := app.DB().NewQuery("SELECT rate_bps FROM partners ORDER BY code").All(&rates); err != nil || len(rates) != 2 ||
+		rates[0].Rate != 3000 || rates[1].Rate != 4000 {
+		t.Fatalf("rates %+v %v", rates, err)
+	}
+}
+
+func TestPriceNoteDefaultMigration(t *testing.T) {
+	app := pbtest.New(t)
+	if _, err := app.DB().NewQuery("UPDATE products SET price_from = TRUE, price_note = '' WHERE slug = 'aurora-theme'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.DB().NewQuery("UPDATE products SET price_from = TRUE, price_note = 'custom' WHERE slug = 'nordic-theme'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	rerun(t, app, "1764000019_price_note_default.go")
+	var rows []struct {
+		Slug string `db:"slug"`
+		Note string `db:"price_note"`
+	}
+	if err := app.DB().NewQuery("SELECT slug, price_note FROM products WHERE price_from = TRUE ORDER BY slug").All(&rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		want := migrations.DefaultPriceNoteRU
+		if r.Slug == "nordic-theme" {
+			want = "custom"
+		}
+		if r.Note != want {
+			t.Fatalf("%s: %q", r.Slug, r.Note)
+		}
+	}
+	if len(rows) == 0 {
+		t.Fatal("no rows")
 	}
 }

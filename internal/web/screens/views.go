@@ -92,7 +92,7 @@ func PriceLabel(s Shell, p catalog.Product) string {
 	if p.Price.Minor == 0 {
 		return s.T("ui.checkout.free")
 	}
-	return formatMinor(p.Price.Minor, p.Price.Currency)
+	return ItemMoney(s, p, p.Price)
 }
 
 // IsFree is true when the product has a 0-amount offer.

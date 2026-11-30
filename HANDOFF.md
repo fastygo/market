@@ -241,3 +241,10 @@ Prefer the CLI for partners: it generates the referral code.
   is written to `mail_events` (migration `1764100001_crm_mail_events.go`
   from the module): queued, then sent or failed with the provider
   message id. The timeline has no sign-ins (there is no sign-in log).
+- Item price flags (migration `1764000017`): `affiliate_enabled` (off for
+  flagship items: no partner attribution on their orders), `price_from`
+  ("from" before every price, default note when no `price_note`) and
+  `price_note` (plain text, max 200; the default note is prefilled and
+  stored when "from" is on, migration `1764000019`). Seller item form and
+  `/editor/freezes`. Migration `1764000018` moves partners at the old 10%
+  default to 30%.

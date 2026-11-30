@@ -55,6 +55,9 @@ type productRow struct {
 	PublishedAt     string         `db:"published_at"`
 	SaleMode        string         `db:"sale_mode"`
 	IntroUntil      string         `db:"intro_until"`
+	Affiliate       bool           `db:"affiliate_enabled"`
+	PriceFrom       bool           `db:"price_from"`
+	PriceNote       string         `db:"price_note"`
 }
 
 // One query, no N+1: the lowest active offer in the storefront currency
@@ -74,6 +77,8 @@ SELECT p.id, p.slug, p.title, p.excerpt, p.description, COALESCE(p.description_h
        COALESCE(p.attributes, '') AS attributes, COALESCE(p.rating_avg, 0) AS rating_avg,
        COALESCE(p.rating_count, 0) AS rating_count, COALESCE(p.published_at, '') AS published_at,
        COALESCE(p.sale_mode, '') AS sale_mode, COALESCE(p.intro_until, '') AS intro_until,
+       COALESCE(p.affiliate_enabled, FALSE) AS affiliate_enabled, COALESCE(p.price_from, FALSE) AS price_from,
+       COALESCE(p.price_note, '') AS price_note,
        (SELECT MIN(o.price_minor) FROM offers o
          WHERE o.product = p.id AND o.active = TRUE AND o.currency = {:currency}) AS price_minor
 FROM products p
@@ -89,6 +94,7 @@ func (r productRow) toDomain(currency, coverURL, coverSrcset string) catalog.Pro
 		SellerName: r.SellerName, SellerSlug: r.SellerSlug,
 		Category: catalog.Category{Slug: r.CatSlug.String, Title: r.CatTitle.String},
 		OnSale:   r.SaleMode == "on_sale", IntroUntil: pbTime(r.IntroUntil),
+		Affiliate: r.Affiliate, PriceFrom: r.PriceFrom, PriceNote: r.PriceNote,
 	}
 	if p.ProductType == "" {
 		p.ProductType = catalog.DefaultProductType

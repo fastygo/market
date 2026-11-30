@@ -117,3 +117,22 @@ Flow:
   who lowers the price later still sells at the lower one.
 - `freeze_only` blocks test purchases on prod: tests switch an item to
   `on_sale` on a local copy or use the fake gateway locally.
+
+## Addendum (2026-11-30): "from" prices and free items
+
+- `products.price_from` (bool, migration `1764000017`) shows every price
+  of the item as "from": item page, cards, freeze form, checkout preview.
+  The freeze email and page say that the "from" price is frozen
+  (`mail.freeze.price_from`, `ui.freeze.from_frozen`).
+- `products.price_note` (plain text, one line, at most 200 characters,
+  escaped) is shown under the price in small muted text. The default
+  note `ui.pricing.default_note` (owner-approved) is prefilled into the
+  field when `price_from` is on and the note is empty, stored on save,
+  and still used at render time as a fallback. Migration `1764000019`
+  writes it into existing `price_from` items with an empty note.
+- Both are set in the seller item form and in `/editor/freezes`.
+- A free item (price 0) has nothing to freeze: no freeze card, the request
+  is refused, and until sales open the page says the item is not
+  available yet.
+- Emails use the instance locale (the `ui_messages` overlay), English
+  remains the fallback.

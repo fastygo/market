@@ -223,4 +223,18 @@ func TestFreezeFlowRoutes(t *testing.T) {
 	if code, body, hdr := get("/editor/sales/export.csv"); code != 200 || !strings.HasPrefix(hdr.Get("Content-Type"), "text/csv") || !strings.HasPrefix(body, "\ufeff") {
 		t.Fatalf("crm csv %d", code)
 	}
+
+	// price flags from the editor: "from" on with an empty note stores the default note
+	_, _, _ = get("/editor/freezes")
+	if code, _, _ := post("/editor/freezes", url.Values{"product": {prod.Id}, "pricing": {"1"}, "price_from": {"1"}, "price_note": {""}}); code != http.StatusSeeOther {
+		t.Fatalf("pricing: %d", code)
+	}
+	rec, _ := app.FindRecordById("products", prod.Id)
+	if !rec.GetBool("price_from") || rec.GetBool("affiliate_enabled") || !strings.HasPrefix(rec.GetString("price_note"), "Implementation price") {
+		t.Fatalf("pricing stored: %v %v %q", rec.GetBool("price_from"), rec.GetBool("affiliate_enabled"), rec.GetString("price_note"))
+	}
+	code, body, _ = get("/products/aurora-theme")
+	if code != 200 || !strings.Contains(body, "data-price-note") || !strings.Contains(body, "from ") {
+		t.Fatalf("product page with a from price: %d", code)
+	}
 }

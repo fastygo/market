@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
@@ -41,6 +42,8 @@ func fullItem(app core.App, rec *core.Record) authoring.Item {
 			it.Meta.Extended = int64(o.GetInt("price_minor"))
 		}
 	}
+	it.Meta.Pricing = &authoring.Pricing{Affiliate: rec.GetBool("affiliate_enabled"), From: rec.GetBool("price_from"),
+		Note: rec.GetString("price_note")}
 	it.SaleMode = rec.GetString("sale_mode")
 	if it.SaleMode != "on_sale" {
 		it.SaleMode = "freeze_only"
@@ -73,7 +76,25 @@ func validMeta(m *authoring.Meta) error {
 	if m.Currency == "" {
 		m.Currency = "RUB"
 	}
+	if m.Pricing != nil {
+		return validPricing(m.Pricing)
+	}
 	return nil
+}
+
+// validPricing trims the note: plain text, one line, at most 200 runes.
+func validPricing(p *authoring.Pricing) error {
+	p.Note = strings.TrimSpace(p.Note)
+	if utf8.RuneCountInString(p.Note) > authoring.MaxPriceNote || strings.ContainsAny(p.Note, "\r\n") {
+		return authoring.ErrInvalid
+	}
+	return nil
+}
+
+func applyPricing(rec *core.Record, p authoring.Pricing) {
+	rec.Set("affiliate_enabled", p.Affiliate)
+	rec.Set("price_from", p.From)
+	rec.Set("price_note", p.Note)
 }
 
 func applyMeta(tx core.App, rec *core.Record, m authoring.Meta) error {
@@ -94,6 +115,9 @@ func applyMeta(tx core.App, rec *core.Record, m authoring.Meta) error {
 	rec.Set("category", m.Category)
 	rec.Set("demo_url", m.DemoURL)
 	rec.Set("attributes", attrs)
+	if m.Pricing != nil {
+		applyPricing(rec, *m.Pricing)
+	}
 	if err := tx.Save(rec); err != nil {
 		return err
 	}
@@ -144,6 +168,9 @@ func (a *Authoring) Create(ctx context.Context, userID, sellerID string, m autho
 		}
 		rec := core.NewRecord(col)
 		rec.Load(map[string]any{"seller": sellerID, "product_type": "plain", "status": "draft", "description_version": 0})
+		if m.Pricing == nil {
+			applyPricing(rec, authoring.DefaultPricing)
+		}
 		if err := applyMeta(tx, rec, m); err != nil {
 			return err
 		}

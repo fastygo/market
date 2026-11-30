@@ -175,6 +175,15 @@ func (s *Service) send(ctx context.Context, m mail.Message, d view) error {
 	return s.Mailer.Send(ctx, m)
 }
 
+// freezePrice is the frozen price line; a "from" price (flagship items,
+// price_from) says that the "from" price is frozen.
+func (s *Service) freezePrice(it freeze.Item) string {
+	if it.From {
+		return s.t("mail.freeze.price_from", "amount", it.Price.String())
+	}
+	return s.t("mail.freeze.price", "amount", it.Price.String())
+}
+
 func (s *Service) itemURL(slug string) string {
 	return strings.TrimRight(s.PublicURL, "/") + "/products/" + slug
 }
@@ -188,7 +197,7 @@ func (s *Service) FreezeEmail(ctx context.Context, out freeze.Outcome) error {
 	brand := s.brand(ctx)
 	if out.Kind == freeze.OutcomeHasActive {
 		d := view{Brand: brand, Heading: s.t("mail.freeze.active.heading"), Lead: s.t("mail.freeze.active.lead"),
-			Total:  s.t("mail.freeze.price", "amount", out.Item.Price.String()),
+			Total:  s.freezePrice(out.Item),
 			Action: s.t("mail.freeze.active.action"), URL: s.itemURL(out.Item.ProductSlug), Note: s.t("mail.freeze.active.note")}
 		if out.Item.Title != "" {
 			d.Items = []string{out.Item.Title}
@@ -198,7 +207,7 @@ func (s *Service) FreezeEmail(ctx context.Context, out freeze.Outcome) error {
 	}
 	u := strings.TrimRight(s.PublicURL, "/") + "/freeze/confirm?t=" + out.Token
 	d := view{Brand: brand, Heading: s.t("mail.freeze.confirm.heading"), Lead: s.t("mail.freeze.confirm.lead"),
-		Items: []string{out.Item.Title}, Total: s.t("mail.freeze.price", "amount", out.Item.Price.String()),
+		Items: []string{out.Item.Title}, Total: s.freezePrice(out.Item),
 		Action: s.t("mail.freeze.confirm.action"), URL: u, Note: s.t("mail.freeze.confirm.note", "hours", "24")}
 	return s.send(ctx, mail.Message{To: out.Email, Subject: s.t("mail.freeze.confirm.subject", "brand", brand), Tags: []string{"freeze"},
 		Topic: "freeze_confirm", RefType: "product", RefID: out.Item.ProductID}, d)
@@ -223,7 +232,7 @@ func (s *Service) FreezeOnSaleEmail(ctx context.Context, key string, payload jso
 	}
 	brand := s.brand(ctx)
 	d := view{Brand: brand, Heading: s.t("mail.freeze.onsale.heading"), Lead: s.t("mail.freeze.onsale.lead"),
-		Items: []string{it.Title}, Total: s.t("mail.freeze.price", "amount", it.Price.String()),
+		Items: []string{it.Title}, Total: s.freezePrice(it),
 		Action: s.t("mail.freeze.onsale.action"), URL: s.itemURL(it.ProductSlug), Note: s.t("mail.freeze.onsale.note")}
 	return s.send(ctx, mail.Message{To: email, Subject: s.t("mail.freeze.onsale.subject", "title", it.Title, "brand", brand),
 		IdempotencyKey: key, Tags: []string{"freeze"}, Topic: "freeze_on_sale", RefType: "freeze", RefID: p.FreezeID}, d)

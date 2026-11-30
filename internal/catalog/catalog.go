@@ -53,6 +53,12 @@ type Product struct {
 	// (ADR-0037); IntroUntil is when the intro price ends.
 	OnSale     bool
 	IntroUntil time.Time
+	// Affiliate is false for items without the partner program (flagship
+	// items, ADR-0038). PriceFrom shows every price of the item as "from";
+	// PriceNote is plain text under the price (ADR-0037).
+	Affiliate bool
+	PriceFrom bool
+	PriceNote string
 	// Product page only (Product): gallery, licenses and releases.
 	Images   []string
 	Offers   []Offer

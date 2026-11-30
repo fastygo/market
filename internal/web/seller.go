@@ -149,7 +149,7 @@ func (h *Handler) sellerItemNew(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func metaOf(r *http.Request) (authoring.Meta, bool) {
+func (h *Handler) metaOf(r *http.Request) (authoring.Meta, bool) {
 	m := authoring.Meta{Title: r.PostFormValue("title"), Slug: r.PostFormValue("slug"), Excerpt: r.PostFormValue("excerpt"),
 		Category: r.PostFormValue("category"), DemoURL: r.PostFormValue("demo_url"), Stack: r.PostFormValue("stack"),
 		Tags: r.PostFormValue("tags")}
@@ -167,6 +167,9 @@ func metaOf(r *http.Request) (authoring.Meta, bool) {
 		}
 		m.Regular = &reg
 	}
+	if pr, sent := h.pricingOf(r); sent {
+		m.Pricing = &pr
+	}
 	return m, ok
 }
 
@@ -175,7 +178,7 @@ func (h *Handler) sellerItemCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok || !h.parseForm(w, r) {
 		return
 	}
-	m, ok := metaOf(r)
+	m, ok := h.metaOf(r)
 	if !ok {
 		failed(w, r, "/seller/items/new", "ui.seller.bad_price")
 		return
@@ -221,7 +224,7 @@ func (h *Handler) sellerItemSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back := screens.SellerItemHref(r.PathValue("id"))
-	m, ok := metaOf(r)
+	m, ok := h.metaOf(r)
 	if !ok {
 		failed(w, r, back, "ui.seller.bad_price")
 		return

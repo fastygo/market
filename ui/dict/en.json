@@ -933,6 +933,14 @@
     "ui.freeze.status.pending": "Awaiting confirmation",
     "ui.freeze.status.active": "Active",
     "ui.freeze.status.used": "Used",
-    "ui.freeze.status.canceled": "Canceled"
+    "ui.freeze.status.canceled": "Canceled",
+    "ui.pricing.title": "Price settings",
+    "ui.pricing.affiliate": "Partner program for this item",
+    "ui.pricing.from": "Show the price as “from”",
+    "ui.pricing.note": "Price note",
+    "ui.pricing.note_hint": "Plain text under the price, up to 200 characters",
+    "ui.pricing.default_note": "Implementation price is shown as ‘from’. The final price depends on scope, stack and server requirements and is fixed in the contract once the specification is agreed.",
+    "ui.freeze.from_frozen": "The “from” price is frozen; the final price is fixed in the contract.",
+    "mail.freeze.price_from": "Frozen “from” price: from {amount}"
   }
 }
