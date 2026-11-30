@@ -297,7 +297,7 @@ func grant(tx core.App, userID string, r cabinet.Role, by, storeName, storeSlug,
 				code = try
 			}
 		}
-		_, err := newRecord(tx, "partners", map[string]any{"user": userID, "code": code, "status": "active", "rate_bps": 1000,
+		_, err := newRecord(tx, "partners", map[string]any{"user": userID, "code": code, "status": "active", "rate_bps": cabinet.PartnerDefaultBPS,
 			"level_path": []string{}})
 		return err
 	}

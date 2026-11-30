@@ -62,6 +62,9 @@ func TestRoleApplicationsGrantRoles(t *testing.T) {
 	if s.Slug != "maker-studio" || !s.Owner || s.Status != "pending_review" {
 		t.Fatalf("seller %+v", s)
 	}
+	if p.Partner.RateBPS != cabinet.PartnerDefaultBPS {
+		t.Fatalf("partner rate %d", p.Partner.RateBPS)
+	}
 	if !cabinet.ValidSlug(p.Partner.Code[:4] + "x") {
 		t.Fatalf("partner code %q", p.Partner.Code)
 	}

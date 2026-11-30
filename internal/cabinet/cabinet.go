@@ -46,6 +46,14 @@ type SellerRef struct {
 	Owner                  bool
 }
 
+// PartnerDefaultBPS is the share of a new partner (ADR-0038): 30% of the
+// order, paid in equal halves by the platform and the seller (15% + 15%);
+// an editor may raise it up to PartnerMaxBPS (25% + 25%).
+const (
+	PartnerDefaultBPS = 3000
+	PartnerMaxBPS     = 5000
+)
+
 // PartnerRef is the user's partner account.
 type PartnerRef struct {
 	ID, Code, Status string
