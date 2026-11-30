@@ -59,14 +59,16 @@ func (c *Cabinet) Principal(ctx context.Context, userID string) (cabinet.Princip
 			p.Editor = true
 		case cabinet.Author:
 			p.Author = true
+		case cabinet.ChiefEditor:
+			p.Editor, p.Chief = true, true
 		}
 	}
 	// A PocketBase superuser who signs in to the market with the same
 	// verified e-mail moderates like an editor (ADR-0036); the admin UI
 	// stays the fallback.
-	if !p.Editor && u.Verified() && p.Email != "" {
+	if !p.Chief && u.Verified() && p.Email != "" {
 		if _, err := c.App.FindAuthRecordByEmail(core.CollectionNameSuperusers, p.Email); err == nil {
-			p.Editor = true
+			p.Editor, p.Chief = true, true
 		}
 	}
 	var sellers []struct {
@@ -252,7 +254,7 @@ func (c *Cabinet) Grant(ctx context.Context, email string, r cabinet.Role, by st
 
 func grant(tx core.App, userID string, r cabinet.Role, by, storeName, storeSlug, website string) error {
 	switch r {
-	case cabinet.Editor, cabinet.Author:
+	case cabinet.Editor, cabinet.Author, cabinet.ChiefEditor:
 		if rec, err := tx.FindFirstRecordByFilter("user_roles", "user = {:u} && role = {:r}", dbx.Params{"u": userID, "r": string(r)}); err == nil {
 			rec.Set("status", "active")
 			return tx.Save(rec)

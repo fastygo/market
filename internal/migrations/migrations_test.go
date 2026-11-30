@@ -294,3 +294,22 @@ func TestSaleModeFreezeMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestChiefEditorRoleMigration(t *testing.T) {
+	app := pbtest.New(t)
+	rerun(t, app, "1764000016_chief_editor_role.go")
+	c, err := app.FindCollectionByNameOrId("user_roles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := c.Fields.GetByName("role").(*core.SelectField)
+	n := 0
+	for _, v := range f.Values {
+		if v == "chief_editor" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("values %v", f.Values)
+	}
+}

@@ -135,6 +135,7 @@ the container as the service user with the service data dir, for example
 | vendor of an existing store        | `market seller add-member <store-slug> <email> [owner\|staff]` |
 | vendor with a new store            | `market role grant <email> vendor` (store `<name>-store`, `pending_review`) |
 | author, partner, editor            | `market role grant <email> author\|partner\|editor` |
+| chief editor (sales CRM)           | `market role grant <email> chief_editor` (superusers have it too) |
 | store VAT status (before first sale) | `market seller vat <store-slug> yes\|no`      |
 | open sales / back to price freeze  | `market item sale <slug> on_sale\|freeze_only`   |
 

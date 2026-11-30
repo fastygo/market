@@ -71,6 +71,15 @@ func TestRoleApplicationsGrantRoles(t *testing.T) {
 	if p, _ = c.Principal(ctx, u.ID); !p.Has(cabinet.Editor) || len(p.Roles()) != 5 {
 		t.Fatalf("roles %v", p.Roles())
 	}
+	if p.Has(cabinet.ChiefEditor) {
+		t.Fatal("editor is not chief")
+	}
+	if err := c.Grant(ctx, "maker@example.com", cabinet.ChiefEditor, "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ = c.Principal(ctx, u.ID); !p.Has(cabinet.ChiefEditor) || !p.Has(cabinet.Editor) {
+		t.Fatalf("chief %+v", p)
+	}
 
 	// vendor product flow: create, meta, submit, editor publishes
 	items := &pb.Authoring{App: app}

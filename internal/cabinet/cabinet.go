@@ -22,6 +22,9 @@ const (
 	Author  Role = "author"
 	Vendor  Role = "vendor"
 	Partner Role = "partner"
+	// ChiefEditor opens the sales CRM (/editor/sales, ADR-0039) and
+	// moderates like an editor; granted from the CLI only.
+	ChiefEditor Role = "chief_editor"
 )
 
 // Applyable roles are granted by an editor after an application; editor is
@@ -54,6 +57,7 @@ type PartnerRef struct {
 type Principal struct {
 	UserID, Email, Name string
 	Editor, Author      bool
+	Chief               bool // chief_editor or a PocketBase superuser
 	Sellers             []SellerRef
 	Partner             *PartnerRef
 }
@@ -64,9 +68,11 @@ func (p Principal) Has(r Role) bool {
 	case Buyer:
 		return p.UserID != ""
 	case Editor:
-		return p.Editor
+		return p.Editor || p.Chief
+	case ChiefEditor:
+		return p.Chief
 	case Author:
-		return p.Author || p.Editor || len(p.Sellers) > 0
+		return p.Author || p.Editor || p.Chief || len(p.Sellers) > 0
 	case Vendor:
 		return len(p.Sellers) > 0
 	case Partner:

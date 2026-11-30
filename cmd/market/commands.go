@@ -31,8 +31,8 @@ import (
 func registerCommands(app *pocketbase.PocketBase) {
 	role := &cobra.Command{Use: "role", Short: "Cabinet roles"}
 	role.AddCommand(&cobra.Command{
-		Use:   "grant <email> <editor|author|vendor|partner>",
-		Short: "Grant a role to an existing user (editor is granted only here)",
+		Use:   "grant <email> <editor|chief_editor|author|vendor|partner>",
+		Short: "Grant a role to an existing user (editor and chief_editor are granted only here)",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c := &pb.Cabinet{App: app}
