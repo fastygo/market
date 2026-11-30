@@ -28,6 +28,30 @@ type Message struct {
 	HTML           string
 	IdempotencyKey string // stable per logical email (outbox key)
 	Tags           []string
+	// Topic and Ref name the email in the mail journal (ADR-0039), e.g.
+	// topic "purchase" with ref order/<id>. Not sent to the provider.
+	Topic, RefType, RefID string
+}
+
+// Receipt is what a provider answered; a sender fills it when the caller
+// asked for one with WithReceipt.
+type Receipt struct {
+	MessageID, Response string
+}
+
+type receiptKey struct{}
+
+// WithReceipt returns a context that collects the provider receipt.
+func WithReceipt(ctx context.Context) (context.Context, *Receipt) {
+	r := &Receipt{}
+	return context.WithValue(ctx, receiptKey{}, r), r
+}
+
+// SetReceipt records the provider answer when the caller asked for it.
+func SetReceipt(ctx context.Context, messageID, response string) {
+	if r, ok := ctx.Value(receiptKey{}).(*Receipt); ok {
+		r.MessageID, r.Response = messageID, response
+	}
 }
 
 // Sender delivers a message.
@@ -105,7 +129,11 @@ func (f FileSender) Send(ctx context.Context, m Message) error {
 	if name == "" {
 		name = now().UTC().Format("20060102T150405.000000000")
 	}
-	return os.WriteFile(filepath.Join(f.Dir, name+".eml"), []byte(b.String()), 0o600)
+	if err := os.WriteFile(filepath.Join(f.Dir, name+".eml"), []byte(b.String()), 0o600); err != nil {
+		return err
+	}
+	SetReceipt(ctx, name+".eml", "file")
+	return nil
 }
 
 func safeName(s string) string {

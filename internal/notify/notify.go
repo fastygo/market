@@ -120,7 +120,7 @@ func (s *Service) PurchaseEmail(ctx context.Context, key string, payload json.Ra
 		Note: s.t("mail.purchase.note", "hours", "72"),
 	}
 	return s.send(ctx, mail.Message{To: pu.Email, Subject: s.t("mail.purchase.subject", "number", pu.Number, "brand", brand),
-		IdempotencyKey: key, Tags: []string{"purchase"}}, d)
+		IdempotencyKey: key, Tags: []string{"purchase"}, Topic: "purchase", RefType: "order", RefID: pu.OrderID}, d)
 }
 
 // SignInEmail sends a sign-in link to an existing account.
@@ -135,7 +135,8 @@ func (s *Service) SignInEmail(ctx context.Context, u account.User, next string) 
 	brand := s.brand(ctx)
 	d := view{Brand: brand, Heading: s.t("mail.signin.heading", "brand", brand), Lead: s.t("mail.signin.lead"),
 		Action: s.t("mail.signin.action"), URL: s.link(u, ttl, next), Note: s.t("mail.signin.note", "minutes", "20")}
-	return s.send(ctx, mail.Message{To: u.Email, Subject: s.t("mail.signin.subject", "brand", brand), Tags: []string{"signin"}}, d)
+	return s.send(ctx, mail.Message{To: u.Email, Subject: s.t("mail.signin.subject", "brand", brand), Tags: []string{"signin"},
+		Topic: "signin", RefType: "user", RefID: u.ID}, d)
 }
 
 type view struct {
@@ -192,13 +193,15 @@ func (s *Service) FreezeEmail(ctx context.Context, out freeze.Outcome) error {
 		if out.Item.Title != "" {
 			d.Items = []string{out.Item.Title}
 		}
-		return s.send(ctx, mail.Message{To: out.Email, Subject: s.t("mail.freeze.active.subject", "brand", brand), Tags: []string{"freeze"}}, d)
+		return s.send(ctx, mail.Message{To: out.Email, Subject: s.t("mail.freeze.active.subject", "brand", brand), Tags: []string{"freeze"},
+			Topic: "freeze_active", RefType: "product", RefID: out.Item.ProductID}, d)
 	}
 	u := strings.TrimRight(s.PublicURL, "/") + "/freeze/confirm?t=" + out.Token
 	d := view{Brand: brand, Heading: s.t("mail.freeze.confirm.heading"), Lead: s.t("mail.freeze.confirm.lead"),
 		Items: []string{out.Item.Title}, Total: s.t("mail.freeze.price", "amount", out.Item.Price.String()),
 		Action: s.t("mail.freeze.confirm.action"), URL: u, Note: s.t("mail.freeze.confirm.note", "hours", "24")}
-	return s.send(ctx, mail.Message{To: out.Email, Subject: s.t("mail.freeze.confirm.subject", "brand", brand), Tags: []string{"freeze"}}, d)
+	return s.send(ctx, mail.Message{To: out.Email, Subject: s.t("mail.freeze.confirm.subject", "brand", brand), Tags: []string{"freeze"},
+		Topic: "freeze_confirm", RefType: "product", RefID: out.Item.ProductID}, d)
 }
 
 // FreezeOnSaleEmail is the outbox handler of "email.freeze_on_sale": the
@@ -223,5 +226,5 @@ func (s *Service) FreezeOnSaleEmail(ctx context.Context, key string, payload jso
 		Items: []string{it.Title}, Total: s.t("mail.freeze.price", "amount", it.Price.String()),
 		Action: s.t("mail.freeze.onsale.action"), URL: s.itemURL(it.ProductSlug), Note: s.t("mail.freeze.onsale.note")}
 	return s.send(ctx, mail.Message{To: email, Subject: s.t("mail.freeze.onsale.subject", "title", it.Title, "brand", brand),
-		IdempotencyKey: key, Tags: []string{"freeze"}}, d)
+		IdempotencyKey: key, Tags: []string{"freeze"}, Topic: "freeze_on_sale", RefType: "freeze", RefID: p.FreezeID}, d)
 }

@@ -80,6 +80,11 @@ func (s *Sender) Send(ctx context.Context, m mail.Message) error {
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
+		var r struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(body, &r)
+		mail.SetReceipt(ctx, r.ID, fmt.Sprintf("HTTP %d", res.StatusCode))
 		return nil
 	}
 	var e struct {

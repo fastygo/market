@@ -22,7 +22,10 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
 
+	crm "github.com/fastygo/market-crm"
+
 	"github.com/fastygo/market/internal/account"
+	"github.com/fastygo/market/internal/crmhost"
 	"github.com/fastygo/market/internal/i18n"
 	"github.com/fastygo/market/internal/licensing"
 	"github.com/fastygo/market/internal/mail"
@@ -363,7 +366,9 @@ func wire(app core.App, cfg config, fake bool, brand func(context.Context) strin
 	sessionKey := cfg.SessionKey
 	users := &pb.Users{App: app}
 	magic := account.Magic{Key: sessionKey}
-	mailer := mailSender(app)
+	// every email goes through the one sender and is journaled in
+	// mail_events for the sales CRM (ADR-0039)
+	mailer := crmhost.Sender{Next: mailSender(app), Journal: crm.Journal{App: app}}
 	freezes := &pb.Freezes{App: app}
 	svc.Freezes = freezes
 	note := &notify.Service{Store: &pb.Account{App: app}, Users: users, Magic: magic, Mailer: mailer, Dict: dictEN,

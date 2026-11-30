@@ -97,11 +97,13 @@ func (s *Sender) Send(ctx context.Context, m mail.Message) error {
 	if res.StatusCode == http.StatusOK {
 		var r struct {
 			Status       string            `json:"status"`
+			JobID        string            `json:"job_id"`
 			FailedEmails map[string]string `json:"failed_emails"`
 		}
 		if err := json.Unmarshal(body, &r); err == nil && len(r.FailedEmails) > 0 {
 			return fmt.Errorf("%w: recipient %v", mail.ErrPermanent, r.FailedEmails)
 		}
+		mail.SetReceipt(ctx, r.JobID, r.Status)
 		return nil
 	}
 	var e struct {

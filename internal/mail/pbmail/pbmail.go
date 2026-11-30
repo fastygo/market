@@ -102,7 +102,11 @@ func (s *Sender) Send(ctx context.Context, m mail.Message) error {
 		sum := sha256.Sum256([]byte(m.IdempotencyKey))
 		msg.Headers = map[string]string{"Message-ID": "<" + hex.EncodeToString(sum[:16]) + "@" + domain(from.Address) + ">"}
 	}
-	return s.send(ctx, msg)
+	if err := s.send(ctx, msg); err != nil {
+		return err
+	}
+	mail.SetReceipt(ctx, msg.Headers["Message-ID"], "smtp")
+	return nil
 }
 
 // send runs the blocking SMTP client under ctx and Timeout. On timeout the
