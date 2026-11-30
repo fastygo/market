@@ -155,6 +155,7 @@ func (h *Handler) productView(w http.ResponseWriter, r *http.Request, p catalog.
 		return v
 	}
 	v.CSRF = c.Cabinet.csrf(w, r)
+	v.Freeze = h.freezeView(w, r)
 	if b, ok := c.buyer(r); ok && c.Cabinet.Orders != nil {
 		if os, err := c.Cabinet.Orders.Orders(r.Context(), b.ID); err == nil {
 			for _, o := range os {
@@ -180,10 +181,15 @@ func (h *Handler) renderCheckout(w http.ResponseWriter, r *http.Request, status 
 	if !ok {
 		return
 	}
+	if !p.OnSale {
+		http.Redirect(w, r, screens.ProductHref(p.Slug)+"#freeze", http.StatusSeeOther)
+		return
+	}
 	if license != "extended" {
 		license = "regular"
 	}
 	cv := h.checkoutView(w, r)
+	h.checkoutFreeze(r, &cv, p.ID, p.Price.Currency)
 	cv.ErrorKey = errKey
 	if errKey != "" {
 		cv.Email = firstNonEmpty(cv.Email, r.PostFormValue("email"))

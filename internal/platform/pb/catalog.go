@@ -53,6 +53,8 @@ type productRow struct {
 	RatingAvg       float64        `db:"rating_avg"`
 	RatingCount     int            `db:"rating_count"`
 	PublishedAt     string         `db:"published_at"`
+	SaleMode        string         `db:"sale_mode"`
+	IntroUntil      string         `db:"intro_until"`
 }
 
 // One query, no N+1: the lowest active offer in the storefront currency
@@ -71,6 +73,7 @@ SELECT p.id, p.slug, p.title, p.excerpt, p.description, COALESCE(p.description_h
        s.display_name AS seller_name, s.slug AS seller_slug,
        COALESCE(p.attributes, '') AS attributes, COALESCE(p.rating_avg, 0) AS rating_avg,
        COALESCE(p.rating_count, 0) AS rating_count, COALESCE(p.published_at, '') AS published_at,
+       COALESCE(p.sale_mode, '') AS sale_mode, COALESCE(p.intro_until, '') AS intro_until,
        (SELECT MIN(o.price_minor) FROM offers o
          WHERE o.product = p.id AND o.active = TRUE AND o.currency = {:currency}) AS price_minor
 FROM products p
@@ -85,6 +88,7 @@ func (r productRow) toDomain(currency, coverURL, coverSrcset string) catalog.Pro
 		ProductType:     r.ProductType, DemoURL: r.DemoURL, CoverURL: coverURL, CoverSrcset: coverSrcset,
 		SellerName: r.SellerName, SellerSlug: r.SellerSlug,
 		Category: catalog.Category{Slug: r.CatSlug.String, Title: r.CatTitle.String},
+		OnSale:   r.SaleMode == "on_sale", IntroUntil: pbTime(r.IntroUntil),
 	}
 	if p.ProductType == "" {
 		p.ProductType = catalog.DefaultProductType
@@ -284,12 +288,18 @@ func (c *Catalog) Product(ctx context.Context, currency, slug string) (catalog.P
 		License string `db:"license_type"`
 		Price   int64  `db:"price_minor"`
 		Support int    `db:"support_months"`
+		Regular int64  `db:"regular"`
 	}
-	if err := c.App.DB().NewQuery(`SELECT license_type, price_minor, COALESCE(support_months, 0) AS support_months FROM offers
+	if err := c.App.DB().NewQuery(`SELECT license_type, price_minor, COALESCE(support_months, 0) AS support_months,
+		COALESCE(regular_price_minor, 0) AS regular FROM offers
 		WHERE product = {:p} AND active = TRUE AND currency = {:c} ORDER BY price_minor`).WithContext(ctx).
 		Bind(dbx.Params{"p": r.ID, "c": currency}).All(&offers); err == nil {
 		for _, o := range offers {
-			p.Offers = append(p.Offers, catalog.Offer{License: o.License, Price: money.Money{Minor: o.Price, Currency: currency}, SupportMonths: o.Support})
+			off := catalog.Offer{License: o.License, Price: money.Money{Minor: o.Price, Currency: currency}, SupportMonths: o.Support}
+			if o.Regular > o.Price {
+				off.Regular = money.Money{Minor: o.Regular, Currency: currency}
+			}
+			p.Offers = append(p.Offers, off)
 		}
 	}
 	var rels []struct {

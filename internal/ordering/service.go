@@ -207,6 +207,17 @@ type OutboxHandler func(ctx context.Context, key string, payload json.RawMessage
 
 // Service is the ordering use cases: checkout, apply, inbox and outbox
 // workers, reconciliation (ADR-0007).
+// FrozenPrice is an active price freeze line of an email.
+type FrozenPrice struct {
+	FreezeID, ProductID, License, Currency string
+	Price                                  int64
+}
+
+// FrozenPrices reads the active freezes of a buyer email.
+type FrozenPrices interface {
+	FrozenPrices(ctx context.Context, email string) ([]FrozenPrice, error)
+}
+
 type Service struct {
 	Store            Store
 	Tax              TaxPolicy
@@ -226,6 +237,10 @@ type Service struct {
 	Issuer            taxdocs.Issuer
 	TaxDocMaxAttempts int           // default 5, then failed + alert
 	PaymentTimeout    time.Duration // default 30 min
+
+	// Freezes reads the active price freezes of the buyer email
+	// (ADR-0037); nil: no freezes.
+	Freezes FrozenPrices
 
 	// AfterCreatePayment is a test crash hook between steps 2 and 3.
 	AfterCreatePayment func() error
@@ -304,6 +319,19 @@ func (s *Service) Checkout(ctx context.Context, req CheckoutRequest) (OrderView,
 	}
 	if len(offers) == 0 || len(offers) != len(req.OfferIDs) {
 		return OrderView{}, ErrNotFound
+	}
+	if s.Freezes != nil && req.BuyerEmail != "" {
+		fps, err := s.Freezes.FrozenPrices(ctx, req.BuyerEmail)
+		if err != nil {
+			return OrderView{}, err
+		}
+		for i, o := range offers {
+			for _, fp := range fps {
+				if fp.ProductID == o.ProductID && fp.License == o.LicenseType && fp.Currency == o.Price.Currency {
+					offers[i].FreezeID, offers[i].Frozen = fp.FreezeID, fp.Price
+				}
+			}
+		}
 	}
 	in := make([]TaxLineInput, len(offers))
 	for i, o := range offers {

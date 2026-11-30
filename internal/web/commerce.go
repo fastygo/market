@@ -136,7 +136,7 @@ func (h *Handler) orderError(w http.ResponseWriter, r *http.Request, err error) 
 		jsonError(w, http.StatusUnprocessableEntity, "method_not_enabled")
 	case errors.Is(err, ordering.ErrNotFound):
 		jsonError(w, http.StatusNotFound, "not_found")
-	case errors.Is(err, ordering.ErrFree), errors.Is(err, ordering.ErrOfferInactive), errors.Is(err, ordering.ErrMultiSeller):
+	case errors.Is(err, ordering.ErrFree), errors.Is(err, ordering.ErrOfferInactive), errors.Is(err, ordering.ErrMultiSeller), errors.Is(err, ordering.ErrNotOnSale):
 		jsonError(w, http.StatusUnprocessableEntity, "not_purchasable")
 	default:
 		h.Log.Error("checkout", "path", r.URL.Path, "err", err)

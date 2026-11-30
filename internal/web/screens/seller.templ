@@ -71,6 +71,7 @@ templ SellerItemPage(s Shell, v ItemForm) {
 								@Field(F{ID: "item-price", Name: "price", Label: s.T("ui.seller.f_price"), Type: "number", Min: "0", Step: "0.01", Value: minorInput(v.Item.Meta.Price), Hint: s.T("ui.seller.f_price_hint")})
 								@Field(F{ID: "item-extended", Name: "extended", Label: s.T("ui.seller.f_extended"), Type: "number", Min: "0", Step: "0.01", Value: minorInput(v.Item.Meta.Extended), Hint: s.T("ui.seller.f_extended_hint")})
 							}
+							@Field(F{ID: "item-regular", Name: "regular", Label: s.T("ui.seller.f_regular"), Type: "number", Min: "0", Step: "0.01", Value: regularInput(v.Item.Meta.Regular), Hint: s.T("ui.seller.f_regular_hint")})
 							@Submit(s.T("ui.common.save"))
 						}
 					}
@@ -106,6 +107,9 @@ templ SellerItemPage(s Shell, v ItemForm) {
 									{ deleteBlocked(s, v.Deletion) }
 								}
 							}
+						}
+						if v.SaleOn {
+							@SaleModePanel(s, v)
 						}
 						@Panel(s.T("ui.seller.cover"), s.T("ui.seller.cover_lead")) {
 							@design.Image(design.ImageProps{Class: "aspect-[4/3] w-full rounded-md border border-border object-cover", ImageProps: image.ImageProps{Src: coverSrc(v.Item.CoverURL), Alt: "", Width: "400", Height: "300"}})

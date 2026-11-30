@@ -93,7 +93,7 @@ Flow:
 6. Checkout: if the buyer email has an `active` freeze with a line for
    the offer's product and license, the unit price is
    `min(frozen, current)`, the order line stores the freeze id
-   (`order_items.freeze`), and the payment apply step marks the freeze
+   (`order_items.freeze_id`), and the payment apply step marks the freeze
    `used` (`used_order`, `used_at`). A failed payment leaves it active.
    After `used` the email may freeze another item.
 7. Editors list freezes on `/editor/freezes` (status filter) and can

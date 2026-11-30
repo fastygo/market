@@ -23,6 +23,19 @@ func New(t testing.TB) core.App {
 	if err := app.RunAllMigrations(); err != nil {
 		t.Fatal(err)
 	}
+	// Test-only: seeded items are on sale (the 015 migration put them in
+	// freeze_only); freeze tests switch an item back explicitly.
+	if _, err := app.DB().NewQuery("UPDATE products SET sale_mode = 'on_sale'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	// Test-only: items created by tests are on sale unless the test sets a
+	// sale mode (production items start in freeze_only, ADR-0037).
+	app.OnRecordCreate("products").BindFunc(func(e *core.RecordEvent) error {
+		if e.Record.GetString("sale_mode") == "" {
+			e.Record.Set("sale_mode", "on_sale")
+		}
+		return e.Next()
+	})
 	t.Cleanup(func() { _ = app.ResetBootstrapState() })
 	return app
 }

@@ -34,6 +34,8 @@ type ItemForm struct {
 	ReleasesOn bool
 	// Deletion says whether the seller may delete the item for good.
 	Deletion authoring.Deletion
+	// SaleOn shows the sale mode switch (ADR-0037).
+	SaleOn bool
 }
 
 // ItemDelete is the confirm step before an item is deleted.

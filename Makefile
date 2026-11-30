@@ -31,7 +31,7 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $(BIN) ./cmd/market
 
 test:
-	go test -race -count=1 ./...
+	go test -race -count=1 -timeout 25m ./...
 
 run: build           ## local run on 127.0.0.1:8090 with data in ./pb_data
 	./$(BIN) serve --http 127.0.0.1:8090

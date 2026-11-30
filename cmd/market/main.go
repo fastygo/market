@@ -291,6 +291,19 @@ func main() {
 				se.App.Logger().Info("payment timeouts", "requested", n, "err", err)
 			}
 		})
+		// price freezes (ADR-0037): drop expired unconfirmed requests and
+		// switch items to the regular price once the intro period ends
+		freezes := &pb.Freezes{App: se.App}
+		freezeJobs := func() {
+			if n, err := freezes.Cleanup(ctx); err != nil || n > 0 {
+				se.App.Logger().Info("freeze cleanup", "deleted", n, "err", err)
+			}
+			if n, err := freezes.PromoteRegularPrices(ctx); err != nil || n > 0 {
+				se.App.Logger().Info("regular prices", "offers", n, "err", err)
+			}
+		}
+		freezeJobs()
+		cron("market_freezes", "*/5 * * * *", freezeJobs)
 		cron("market_reconcile", "*/5 * * * *", func() {
 			if n, err := svc.Reconcile(ctx); err != nil || n > 0 {
 				se.App.Logger().Info("reconcile", "items", n, "err", err)
@@ -351,12 +364,19 @@ func wire(app core.App, cfg config, fake bool, brand func(context.Context) strin
 	users := &pb.Users{App: app}
 	magic := account.Magic{Key: sessionKey}
 	mailer := mailSender(app)
+	freezes := &pb.Freezes{App: app}
+	svc.Freezes = freezes
 	note := &notify.Service{Store: &pb.Account{App: app}, Users: users, Magic: magic, Mailer: mailer, Dict: dictEN,
-		PublicURL: publicURL, Brand: brand}
+		PublicURL: publicURL, Brand: brand, Freezes: freezes}
 	svc.Outbox = map[string]ordering.OutboxHandler{
 		"email.purchase": func(ctx context.Context, key string, payload json.RawMessage) error {
 			err := note.PurchaseEmail(ctx, key, payload)
 			app.Logger().Info("email.purchase", "key", key, "mailer", mailer.Code(), "err", err)
+			return err
+		},
+		"email.freeze_on_sale": func(ctx context.Context, key string, payload json.RawMessage) error {
+			err := note.FreezeOnSaleEmail(ctx, key, payload)
+			app.Logger().Info("email.freeze_on_sale", "key", key, "mailer", mailer.Code(), "err", err)
 			return err
 		},
 	}
@@ -377,7 +397,10 @@ func wire(app core.App, cfg config, fake bool, brand func(context.Context) strin
 		Secure: strings.HasPrefix(publicURL, "https://"), AllowedOrigin: origin(publicURL),
 		TermsVersion: env("MARKET_TERMS_VERSION", "1"), Method: env("MARKET_CHECKOUT_METHOD", "card"),
 		Items: &pb.Authoring{App: app}, Roles: &pb.Cabinet{App: app}, Releases: rels, Moderation: rels,
-		SignupsOpen: env("MARKET_SIGNUPS", "closed") == "open"}
+		SignupsOpen: env("MARKET_SIGNUPS", "closed") == "open",
+		// price freeze (ADR-0037): 3 requests per 10 minutes per IP and per email
+		Freezes: freezes, FreezeMailer: note, FreezeLimit: &ratelimit.Limiter{Max: 3, Window: 10 * time.Minute},
+		SaleMode: &pb.Authoring{App: app}}
 	// vendor release uploads (ADR-0036): the temp file sits next to the
 	// final one in local mode (hard link, no copy), under pb_data with S3
 	if cfg.S3 != nil {

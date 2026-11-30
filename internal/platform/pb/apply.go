@@ -458,6 +458,12 @@ func deliveryEffects(app core.App, orderID string, now time.Time) (int, error) {
 		}
 		written++
 	}
+	// a frozen price was used: the freeze is spent (ADR-0037)
+	if _, err := app.DB().NewQuery(`UPDATE price_freezes SET status = 'used', used_at = {:t}, used_order = {:o}, updated = {:t}
+		WHERE status = 'active' AND id IN (SELECT freeze_id FROM order_items WHERE ` + "`order`" + ` = {:o} AND freeze_id != '')`).
+		Bind(dbx.Params{"t": pbDate(now), "o": orderID}).Execute(); err != nil {
+		return written, err
+	}
 	before, _ := count(app, "SELECT COUNT(*) FROM outbox", nil)
 	if err := outbox(app, "email.purchase", "email:order:"+orderID+":paid",
 		map[string]any{"order_id": orderID, "number": ord.Number, "email": ord.Email}, now); err != nil {

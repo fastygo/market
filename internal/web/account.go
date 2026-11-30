@@ -57,6 +57,13 @@ type Cabinet struct {
 	// vendors, authors and partners by hand (market user add, role grant,
 	// seller add-member); sign-in and guest checkout keep working.
 	SignupsOpen bool
+	// Freezes enables the price freeze form, its confirmation and the
+	// editor list (ADR-0037); FreezeMailer sends its emails, FreezeLimit
+	// limits requests per IP and per email; SaleMode is the seller switch.
+	Freezes      FreezeStore
+	FreezeMailer FreezeMailer
+	FreezeLimit  *ratelimit.Limiter
+	SaleMode     SaleModeSetter
 }
 
 // AccountReader reads the cabinet data (platform/pb.Account).
@@ -155,6 +162,12 @@ var AccountPatterns = []string{
 	"POST /editor/collections/new",
 	"GET /editor/collections/{slug}",
 	"POST /editor/collections/{slug}",
+	"POST /freeze",
+	"GET /freeze/confirm",
+	"POST /freeze/confirm",
+	"GET /editor/freezes",
+	"POST /editor/freezes",
+	"POST /seller/items/{id}/sale",
 }
 
 const (
@@ -189,6 +202,7 @@ func (h *Handler) mountAccount(m *http.ServeMux) {
 	if h.Editorial != nil {
 		m.HandleFunc("POST /products/{slug}/reviews", h.productReview)
 	}
+	h.mountFreeze(m)
 	m.HandleFunc("GET /checkout/{slug}", h.checkoutPage)
 	m.HandleFunc("POST /checkout/form", h.checkoutForm)
 	if h.Commerce.FakePay != nil {
@@ -516,10 +530,14 @@ func (h *Handler) checkoutForm(w http.ResponseWriter, r *http.Request) {
 	if key == "" {
 		key = newKey()
 	}
+	consents := []ordering.Consent{{Document: "terms", Version: c.Cabinet.TermsVersion}}
+	if r.PostFormValue("marketing") == "1" { // optional, never pre-ticked (38-FZ art. 18)
+		consents = append(consents, ordering.Consent{Document: "marketing", Version: c.Cabinet.TermsVersion})
+	}
 	v, err := c.Orders.Checkout(r.Context(), ordering.CheckoutRequest{
 		StorefrontCode: h.StorefrontCode, BuyerID: b.ID, BuyerEmail: b.Email, IdempotencyKey: "form:" + key,
 		ProductSlug: slug, LicenseType: firstNonEmpty(r.PostFormValue("license"), "regular"), Method: c.Cabinet.Method,
-		Consents: []ordering.Consent{{Document: "terms", Version: c.Cabinet.TermsVersion}}, IPHash: c.hash(c.clientIP(r)),
+		Consents: consents, IPHash: c.hash(c.clientIP(r)),
 		Referral: h.referral(r, b.ID),
 	})
 	switch {
@@ -530,6 +548,9 @@ func (h *Handler) checkoutForm(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ordering.ErrTaxProfile):
 		h.Log.Warn("checkout form: store VAT status is not set", "product", slug)
 		again("ui.checkout.unavailable")
+		return
+	case errors.Is(err, ordering.ErrNotOnSale):
+		http.Redirect(w, r, screens.ProductHref(slug)+"#freeze", http.StatusSeeOther)
 		return
 	case errors.Is(err, ordering.ErrNotFound), errors.Is(err, ordering.ErrFree), errors.Is(err, ordering.ErrOfferInactive):
 		again("ui.checkout.unavailable")

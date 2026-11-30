@@ -9,7 +9,7 @@ import (
 )
 
 func offer(price int64, model SaleModel, bps int) Offer {
-	return Offer{ID: "o", SellerID: "s1", Price: money.Money{Minor: price, Currency: "RUB"}, Active: true, ProductPublished: true, SaleModel: model, CommissionBPS: bps}
+	return Offer{ID: "o", SellerID: "s1", Price: money.Money{Minor: price, Currency: "RUB"}, Active: true, ProductPublished: true, OnSale: true, SaleModel: model, CommissionBPS: bps}
 }
 
 var vat22 = TaxResolution{RateBP: 2200, Mode: TaxInclusive, Code: "vat22"}
@@ -54,7 +54,7 @@ func TestPriceAndInvariants(t *testing.T) {
 		t.Fatalf("tax %d, sum of lines %d", tot.Tax, tax)
 	}
 	// exclusive adds tax to the total
-	_, ex, _ := Price("EUR", DisplayExclusive, []Offer{{Price: money.Money{Minor: 10000, Currency: "EUR"}, Active: true, ProductPublished: true}}, []TaxResolution{{RateBP: 2000, Mode: TaxExclusive}})
+	_, ex, _ := Price("EUR", DisplayExclusive, []Offer{{Price: money.Money{Minor: 10000, Currency: "EUR"}, Active: true, ProductPublished: true, OnSale: true}}, []TaxResolution{{RateBP: 2000, Mode: TaxExclusive}})
 	if ex.Sum != 12000 || ex.Tax != 2000 {
 		t.Fatalf("exclusive %+v", ex)
 	}
@@ -104,7 +104,7 @@ func TestPostingRules(t *testing.T) {
 		t.Fatalf("agent postings %+v", got)
 	}
 	// zero exponent currency, free product: clearing row kept, still balanced
-	lines, _, _ = Price("JPY", DisplayInclusive, []Offer{{Price: money.Money{Minor: 0, Currency: "JPY"}, Active: true, ProductPublished: true}}, []TaxResolution{{Mode: TaxNone}})
+	lines, _, _ = Price("JPY", DisplayInclusive, []Offer{{Price: money.Money{Minor: 0, Currency: "JPY"}, Active: true, ProductPublished: true, OnSale: true}}, []TaxResolution{{Mode: TaxNone}})
 	es = PostPayment("p3", "JPY", lines, nil)
 	if !Balanced(es) || len(es) != 1 {
 		t.Fatalf("free %+v", es)
@@ -213,5 +213,30 @@ func TestCanRetryAttempt(t *testing.T) {
 	}
 	if _, err := ReopenAfterFailedAttempt(OrderPaid); err == nil {
 		t.Fatal("must not reopen a paid order")
+	}
+}
+
+func TestPriceSaleModeAndFrozenPrice(t *testing.T) {
+	o := offer(290000, Principal, 0)
+	o.OnSale = false
+	if _, _, err := Price("RUB", DisplayInclusive, []Offer{o}, []TaxResolution{vat22}); !errors.Is(err, ErrNotOnSale) {
+		t.Fatalf("freeze_only item must not be sold, got %v", err)
+	}
+	free := offer(0, Principal, 0)
+	free.OnSale = false
+	if _, _, err := Price("RUB", DisplayInclusive, []Offer{free}, []TaxResolution{vat22}); !errors.Is(err, ErrNotOnSale) {
+		t.Fatalf("free freeze_only item must not be sold, got %v", err)
+	}
+	o = offer(390000, Principal, 0)
+	o.FreezeID, o.Frozen = "fr1", 290000
+	lines, tot, err := Price("RUB", DisplayInclusive, []Offer{o}, []TaxResolution{vat22})
+	if err != nil || lines[0].UnitPrice != 290000 || lines[0].FreezeID != "fr1" || tot.Sum != 290000 || tot.Discount != 0 {
+		t.Fatalf("frozen price: %+v %+v %v", lines, tot, err)
+	}
+	o = offer(190000, Principal, 0) // current price is lower: it wins
+	o.FreezeID, o.Frozen = "fr1", 290000
+	lines, _, _ = Price("RUB", DisplayInclusive, []Offer{o}, []TaxResolution{vat22})
+	if lines[0].UnitPrice != 190000 {
+		t.Fatalf("min(frozen, current) expected, got %d", lines[0].UnitPrice)
 	}
 }

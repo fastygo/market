@@ -116,6 +116,7 @@ type offerRow struct {
 	CommissionBPS int    `db:"commission_bps"`
 	TaxProfile    string `db:"tax_profile"`
 	Releases      int    `db:"releases"`
+	SaleMode      string `db:"sale_mode"`
 }
 
 // Offers implements ordering.Store (read, before any write tx).
@@ -131,7 +132,7 @@ func (s *Orders) Offers(ctx context.Context, ids []string) ([]ordering.Offer, er
 	}
 	var rows []offerRow
 	err := s.App.DB().NewQuery(`SELECT o.id, o.product, o.seller, o.license_type, o.price_minor, o.currency, o.tax_category,
-		o.support_months, o.active, p.slug, p.title, p.status, COALESCE(s.sale_model, '') AS sale_model, COALESCE(s.commission_bps, 0) AS commission_bps,
+		o.support_months, o.active, p.slug, p.title, p.status, COALESCE(p.sale_mode, '') AS sale_mode, COALESCE(s.sale_model, '') AS sale_model, COALESCE(s.commission_bps, 0) AS commission_bps,
 		COALESCE(s.tax_profile, '{}') AS tax_profile,
 		(SELECT COUNT(*) FROM product_releases r WHERE r.product = o.product AND r.status = 'published' AND r.storage_key != '') AS releases
 		FROM offers o JOIN products p ON p.id = o.product JOIN sellers s ON s.id = o.seller
@@ -162,7 +163,7 @@ func (s *Orders) Offers(ctx context.Context, ids []string) ([]ordering.Offer, er
 			LicenseType: r.LicenseType, LicenseTitle: r.LicenseType, TaxCategory: r.TaxCategory,
 			Price: money.Money{Minor: r.PriceMinor, Currency: r.Currency}, SupportMonths: r.SupportMonths,
 			Active:           r.Active && r.Releases > 0, // nothing to deliver: not for sale
-			ProductPublished: r.Status == "published", SaleModel: model,
+			ProductPublished: r.Status == "published", SaleModel: model, OnSale: r.SaleMode == "on_sale",
 			CommissionBPS: r.CommissionBPS, SellerTax: ordering.SellerTax{VATPayer: prof.VATPayer},
 		})
 	}
@@ -269,7 +270,7 @@ func (s *Orders) PlaceOrder(ctx context.Context, o ordering.NewOrder) (ordering.
 				"qty": l.Qty, "line_minor": l.LineMinor, "tax_category": l.Offer.TaxCategory, "tax_rate_bp": l.Tax.RateBP,
 				"tax_mode": string(l.Tax.Mode), "tax_code": l.Tax.Code, "tax_minor": l.TaxMinor, "sale_model": string(l.Offer.SaleModel),
 				"support_months": l.Offer.SupportMonths, "license_terms_version": l.Offer.LicenseTermsVersion,
-				"currency": o.Totals.Currency, "commission_minor": l.Commission,
+				"currency": o.Totals.Currency, "commission_minor": l.Commission, "freeze_id": l.FreezeID,
 			}); err != nil {
 				return err
 			}

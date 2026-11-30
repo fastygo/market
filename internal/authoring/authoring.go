@@ -52,6 +52,8 @@ type Item struct {
 	CoverURL, ReviewNote              string
 	Images                            []Image
 	Updated                           time.Time
+	// SaleMode is freeze_only (default) or on_sale (ADR-0037).
+	SaleMode string
 }
 
 // Meta is the product card data edited in the cabinet (ADR-0035). Prices
@@ -60,6 +62,9 @@ type Meta struct {
 	Title, Slug, Excerpt, Category, DemoURL string
 	Stack, Tags, Currency                   string
 	Price, Extended                         int64
+	// Regular is the regular-license price after the intro period
+	// (ADR-0037): 0 keeps the price, nil leaves the stored value.
+	Regular *int64
 }
 
 // Category is a selectable product category.

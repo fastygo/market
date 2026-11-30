@@ -136,6 +136,7 @@ the container as the service user with the service data dir, for example
 | vendor with a new store            | `market role grant <email> vendor` (store `<name>-store`, `pending_review`) |
 | author, partner, editor            | `market role grant <email> author\|partner\|editor` |
 | store VAT status (before first sale) | `market seller vat <store-slug> yes\|no`      |
+| open sales / back to price freeze  | `market item sale <slug> on_sale\|freeze_only`   |
 
 The user then signs in at `/account` with "Send link" and sets a password
 under `/account/security`. In the PocketBase admin (not public: open an SSH
@@ -212,3 +213,20 @@ Prefer the CLI for partners: it generates the referral code.
   files whose sniffed type is png/jpeg/gif/webp (never TIFF), and market's
   own uploads accept only JPEG, PNG, GIF and WebP. Revisit when PocketBase
   drops or replaces the library.
+- Sale mode and price freeze (ADR-0037): every item starts in
+  `freeze_only` (migration `1764000015` sets all existing items, and an
+  empty `sale_mode` means freeze_only): no Buy button, checkout refuses with
+  `ErrNotOnSale` (also the JSON API, `not_purchasable`). The product page
+  shows the intro price, the regular price from `intro_until` (default
+  2027-01-01 00:00 MSK) and the freeze form (honeypot `website`, 3 requests
+  per 10 minutes per IP and per email). The link `/freeze/confirm?t=` works
+  24 hours (token stored as sha256) and confirms only on the button POST.
+  One active freeze per email (unique partial index); it never expires and
+  becomes `used` when an order with its price is paid. Checkout uses
+  min(frozen, current) by the buyer email and stores `order_items.freeze_id`.
+  Opening sales (seller panel, `/editor/freezes`, or `market item sale`)
+  queues outbox `email.freeze_on_sale` for each active freeze of the item.
+  Cron `market_freezes` (every 5 minutes and at start) deletes expired
+  pending requests and moves `offers.regular_price_minor` into
+  `price_minor` once `intro_until` passed. Tests: `pbtest.New` puts seed
+  and test items `on_sale`; freeze tests switch an item back explicitly.

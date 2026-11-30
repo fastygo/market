@@ -88,7 +88,9 @@ templ ProductPage(s Shell, v ProductView) {
 					@design.ProductGallery(gallery(s, v.P))
 				}
 				@design.Box(design.BoxProps{Class: "flex flex-col gap-4 lg:sticky lg:top-24 lg:col-span-2", BoxProps: box.BoxProps{}}) {
-					if v.P.HasOffer && len(v.P.Releases) > 0 {
+					if v.P.HasOffer && !v.P.OnSale {
+						@FreezeCard(s, v)
+					} else if v.P.HasOffer && len(v.P.Releases) > 0 {
 						@design.LicensePicker(licensePicker(s, v))
 					} else {
 						@design.EmptyNote(design.EmptyNoteProps{Title: s.T("ui.product.unavailable")})
@@ -206,6 +208,7 @@ templ CheckoutPage(s Shell, v CheckoutPageView) {
 					} else {
 						@design.RecipientCard(design.RecipientCardProps{Title: s.T("ui.checkout.recipient"), Text: s.T("ui.checkout.recipient_text"), Label: s.T("ui.account.email"), Email: v.CV.Email, Error: s.T("ui.account.bad_email")})
 					}
+					@Check(F{ID: "checkout-marketing", Name: "marketing", Label: s.T("ui.consent.marketing")}, false)
 				}
 				@design.Box(design.BoxProps{Class: "lg:sticky lg:top-24", BoxProps: box.BoxProps{}}) {
 					@design.OrderSummary(orderSummary(s, v))

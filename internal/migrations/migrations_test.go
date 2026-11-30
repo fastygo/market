@@ -267,3 +267,30 @@ func TestRolesContentMigration(t *testing.T) {
 		t.Fatal("expand fields missing")
 	}
 }
+
+// Existing items start in freeze_only with the default intro deadline
+// (ADR-0037); the migration is idempotent.
+func TestSaleModeFreezeMigration(t *testing.T) {
+	app := pbtest.New(t)
+	if _, err := app.DB().NewQuery("UPDATE products SET sale_mode = '', intro_until = ''").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	rerun(t, app, "1764000015_sale_mode_freeze.go")
+	var rows []struct {
+		Mode  string `db:"sale_mode"`
+		Until string `db:"intro_until"`
+	}
+	if err := app.DB().NewQuery("SELECT sale_mode, intro_until FROM products").All(&rows); err != nil || len(rows) == 0 {
+		t.Fatal(err, len(rows))
+	}
+	for _, r := range rows {
+		if r.Mode != "freeze_only" || r.Until != "2026-12-31 21:00:00.000Z" {
+			t.Fatalf("row %+v", r)
+		}
+	}
+	for _, c := range []string{"price_freezes", "price_freeze_items"} {
+		if _, err := app.FindCollectionByNameOrId(c); err != nil {
+			t.Fatal(c, err)
+		}
+	}
+}

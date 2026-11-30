@@ -124,7 +124,8 @@ func (h *Handler) itemForm(w http.ResponseWriter, r *http.Request, it authoring.
 		s.EditorCSS, s.EditorJS = assets.CSS, assets.JS
 		s.EditorProps = h.editorProps(w, r, it)
 	}
-	form := screens.ItemForm{Item: it, Categories: cats, New: isNew, CSRF: s.Viewer.CSRF, ReleasesOn: h.releasesOn()}
+	form := screens.ItemForm{Item: it, Categories: cats, New: isNew, CSRF: s.Viewer.CSRF, ReleasesOn: h.releasesOn(),
+		SaleOn: h.Commerce.Cabinet.SaleMode != nil && h.freezesOn()}
 	if !isNew {
 		p, _ := h.principal(r)
 		if form.Deletion, err = h.Commerce.Cabinet.Items.ItemDeletion(r.Context(), p.UserID, it.ID); err != nil {
@@ -158,6 +159,13 @@ func metaOf(r *http.Request) (authoring.Meta, bool) {
 	}
 	if v := r.PostFormValue("extended"); v != "" && ok {
 		m.Extended, ok = parseMinor(v)
+	}
+	if _, sent := r.PostForm["regular"]; sent && ok {
+		var reg int64
+		if v := r.PostFormValue("regular"); v != "" {
+			reg, ok = parseMinor(v)
+		}
+		m.Regular = &reg
 	}
 	return m, ok
 }

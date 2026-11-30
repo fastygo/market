@@ -193,6 +193,7 @@ func sectionNav(s Shell, sec Section) (string, []design.NavItem, []design.NavIte
 			n("articles", "newspaper", "/editor/articles"),
 			n("reviews", "message-square", "/editor/reviews"), n("applications", "badge-check", "/editor/applications"),
 			n("pages", "scale", "/editor/pages"), n("collections", "layers", "/editor/collections"),
+			n("freezes", "lock", "/editor/freezes"),
 		}, []design.NavItem{n("payouts", "wallet", "/editor/payouts")}
 	}
 	return s.T("ui.section.account"), []design.NavItem{

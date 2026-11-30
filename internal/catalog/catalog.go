@@ -49,6 +49,10 @@ type Product struct {
 	Rating      float64
 	RatingCount int
 	PublishedAt time.Time
+	// OnSale is false while the item only accepts price freezes
+	// (ADR-0037); IntroUntil is when the intro price ends.
+	OnSale     bool
+	IntroUntil time.Time
 	// Product page only (Product): gallery, licenses and releases.
 	Images   []string
 	Offers   []Offer
@@ -60,6 +64,8 @@ type Offer struct {
 	License       string
 	Price         money.Money
 	SupportMonths int
+	// Regular is the price after the intro period; zero: unchanged.
+	Regular money.Money
 }
 
 // Release is a published product version.

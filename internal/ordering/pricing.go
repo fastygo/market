@@ -32,6 +32,13 @@ type Offer struct {
 	SaleModel                                          SaleModel
 	CommissionBPS                                      int
 	SellerTax                                          SellerTax
+	// OnSale is false for an item in freeze_only mode (ADR-0037): it
+	// cannot be bought yet.
+	OnSale bool
+	// FreezeID and Frozen are set by checkout when the buyer email has an
+	// active price freeze for this product and license.
+	FreezeID string
+	Frozen   int64
 }
 
 // Line is a priced order line (the order_items snapshot).
@@ -44,6 +51,7 @@ type Line struct {
 	Tax          TaxResolution
 	TaxMinor     int64
 	Commission   int64
+	FreezeID     string // the freeze whose price was used (ADR-0037)
 }
 
 // Totals of an order; all in one currency.
@@ -58,6 +66,7 @@ var (
 	ErrCurrencyMismatch = errors.New("ordering: offer currency differs from the storefront")
 	ErrOfferInactive    = errors.New("ordering: offer is not for sale")
 	ErrDiscount         = errors.New("ordering: discounts are not supported in phase 1")
+	ErrNotOnSale        = errors.New("ordering: the item is not on sale yet (price freeze only)")
 )
 
 // Price builds the lines and totals from offers and the tax resolutions
@@ -75,6 +84,9 @@ func Price(currency string, display TaxDisplay, offers []Offer, res []TaxResolut
 		if !o.Active || !o.ProductPublished {
 			return nil, t, ErrOfferInactive
 		}
+		if !o.OnSale {
+			return nil, t, ErrNotOnSale
+		}
 		if o.Price.Currency != currency {
 			return nil, t, ErrCurrencyMismatch
 		}
@@ -82,6 +94,12 @@ func Price(currency string, display TaxDisplay, offers []Offer, res []TaxResolut
 			return nil, t, ErrAmountRange
 		}
 		l := Line{Offer: o, Qty: 1, UnitPrice: o.Price.Minor, Tax: res[i]}
+		if o.FreezeID != "" && o.Frozen >= 0 && o.Frozen < l.UnitPrice {
+			// a frozen price is the unit price, never a discount line
+			l.UnitPrice, l.FreezeID = o.Frozen, o.FreezeID
+		} else if o.FreezeID != "" {
+			l.FreezeID = o.FreezeID
+		}
 		l.LineMinor = (l.UnitPrice - l.UnitDiscount) * int64(l.Qty)
 		tax, err := LineTax(l.LineMinor, l.Tax)
 		if err != nil {

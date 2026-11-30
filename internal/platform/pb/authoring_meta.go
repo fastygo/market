@@ -35,9 +35,15 @@ func fullItem(app core.App, rec *core.Record) authoring.Item {
 		switch o.GetString("license_type") {
 		case "regular":
 			it.Meta.Price = int64(o.GetInt("price_minor"))
+			reg := int64(o.GetInt("regular_price_minor"))
+			it.Meta.Regular = &reg
 		case "extended":
 			it.Meta.Extended = int64(o.GetInt("price_minor"))
 		}
+	}
+	it.SaleMode = rec.GetString("sale_mode")
+	if it.SaleMode != "on_sale" {
+		it.SaleMode = "freeze_only"
 	}
 	it.CoverURL = fileURL(app, rec, rec.GetString("cover"))
 	it.ReviewNote = rec.GetString("review_note")
@@ -57,6 +63,9 @@ func validMeta(m *authoring.Meta) error {
 	if m.Title == "" || len(m.Title) > 200 || len(m.Excerpt) > 500 || !cabinet.ValidSlug(m.Slug) ||
 		m.Price < 0 || m.Extended < 0 || len(m.Stack) > 120 || len(m.Tags) > 300 {
 		return authoring.ErrInvalid
+	}
+	if m.Regular != nil && *m.Regular != 0 && (*m.Regular < 0 || *m.Regular <= m.Price) {
+		return authoring.ErrInvalid // the regular price is above the intro price
 	}
 	if m.DemoURL != "" && !strings.HasPrefix(m.DemoURL, "https://") && !strings.HasPrefix(m.DemoURL, "http://") {
 		return authoring.ErrInvalid
@@ -105,6 +114,9 @@ func applyMeta(tx core.App, rec *core.Record, m authoring.Meta) error {
 		}
 		o.Set("price_minor", price)
 		o.Set("active", lic == "regular" || price > 0)
+		if lic == "regular" && m.Regular != nil {
+			o.Set("regular_price_minor", *m.Regular)
+		}
 		if err := tx.Save(o); err != nil {
 			return err
 		}

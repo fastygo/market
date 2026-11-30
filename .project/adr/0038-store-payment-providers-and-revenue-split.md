@@ -1,6 +1,6 @@
 # ADR-0038: Payment providers per store and the revenue split
 
-- Status: Accepted (owner t451u, 2026-11-30). Builds on ADR-0005 (sale
+- Status: Accepted (owner t451u, 2026-11-30; partner halves confirmed t452u). Builds on ADR-0005 (sale
   models), ADR-0006 (ledger), ADR-0023 (partners), ADR-0033 (payment
   adapters).
 

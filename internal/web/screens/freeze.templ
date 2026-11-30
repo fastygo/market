@@ -1,0 +1,150 @@
+package screens
+
+import (
+	"github.com/fastygo/market/internal/freeze"
+	"github.com/fastygo/market/ui/design"
+	"github.com/ui8kit/codegen/generated/templ/ui/box"
+	"github.com/ui8kit/codegen/generated/templ/ui/input"
+	"github.com/ui8kit/codegen/generated/templ/ui/text"
+)
+
+// FreezeCard replaces the buy block while an item is in freeze_only mode
+// (ADR-0037): the intro price, the regular price and its date, and the
+// email form that freezes the intro price.
+templ FreezeCard(s Shell, v ProductView) {
+	@design.Card(design.CardProps{Class: "flex flex-col gap-4", Pad: "md", Tag: "section", BoxProps: box.BoxProps{Attrs: templ.Attributes{"id": "freeze", "data-freeze": v.P.Slug, "aria-labelledby": "freeze-title"}}}) {
+		@design.Stack(design.StackProps{Class: "gap-1", BoxProps: box.BoxProps{}}) {
+			@design.Badge(design.BadgeProps{Tone: "warning", TextProps: text.TextProps{}}) {
+				{ s.T("ui.freeze.soon") }
+			}
+			@design.Title(design.TitleProps{Size: "card", As: 2, TextProps: text.TextProps{Attrs: templ.Attributes{"id": "freeze-title"}}}) {
+				{ s.T("ui.freeze.title") }
+			}
+		}
+		if o, ok := offerOf(v.P, "regular"); ok {
+			@design.Stack(design.StackProps{Class: "gap-1", BoxProps: box.BoxProps{}}) {
+				@design.Text(design.TextProps{Size: "sm", Tone: "muted", TextProps: text.TextProps{}}) {
+					{ s.T("ui.freeze.intro_price") }
+				}
+				@design.Text(design.TextProps{Class: "text-2xl font-bold", TextProps: text.TextProps{Attrs: templ.Attributes{"data-intro-price": ""}}}) {
+					{ Money(o.Price) }
+				}
+				if o.Regular.Minor > 0 {
+					@design.Text(design.TextProps{Size: "sm", Tone: "muted", TextProps: text.TextProps{Attrs: templ.Attributes{"data-regular-price": ""}}}) {
+						{ tplN(s.T("ui.freeze.regular_from"), Money(o.Regular), introEnd(v.P.IntroUntil)) }
+					}
+				}
+			}
+		}
+		@design.Text(design.TextProps{Size: "sm", TextProps: text.TextProps{}}) {
+			{ s.T("ui.freeze.lead") }
+		}
+		if v.Freeze.Enabled {
+			@PostForm("/freeze", v.Freeze.CSRF, s.T("ui.freeze.title")) {
+				@Hidden("product", v.P.Slug)
+				@Field(F{ID: "freeze-email", Name: "email", Label: s.T("ui.account.email"), Type: "email", Value: v.Freeze.Email, Required: true, Auto: "email"})
+				@design.Box(design.BoxProps{Class: "sr-only", BoxProps: box.BoxProps{Attrs: templ.Attributes{"aria-hidden": "true"}}}) {
+					@input.Input(input.InputProps{Name: "website", Type: "text", Value: strPtr(""), Attrs: templ.Attributes{"tabindex": "-1", "autocomplete": "off"}})
+				}
+				@Check(F{ID: "freeze-marketing", Name: "marketing", Label: s.T("ui.consent.marketing")}, false)
+				@Submit(s.T("ui.freeze.submit"))
+				@design.Text(design.TextProps{Size: "xs", Tone: "muted", TextProps: text.TextProps{}}) {
+					{ s.T("ui.freeze.note") }
+				}
+			}
+		}
+	}
+}
+
+// FreezeNoticePage is the answer to the freeze form and the confirmation
+// link: a message, the frozen items and the confirm button.
+templ FreezeNoticePage(s Shell, v FreezeNoticeView) {
+	@Layout(s) {
+		@Page("flex flex-col items-center gap-6 py-16 text-center") {
+			@design.Stack(design.StackProps{Class: "max-w-xl items-center gap-3", BoxProps: box.BoxProps{Attrs: templ.Attributes{"data-page": "freeze", "data-state": v.TitleKey}}}) {
+				@design.Icon(design.IconProps{Size: "lg", Name: pickStr(v.Done, "lock", "mail")})
+				@design.Title(design.TitleProps{Size: "section", As: 1, TextProps: text.TextProps{}}) {
+					{ s.T(v.TitleKey) }
+				}
+				@design.Text(design.TextProps{Tone: "muted", TextProps: text.TextProps{}}) {
+					{ tpl(s.T(v.TextKey), v.Email) }
+				}
+			}
+			if len(v.Items) > 0 {
+				@design.Card(design.CardProps{Class: "flex w-full max-w-xl flex-col gap-2 text-left", Pad: "md", BoxProps: box.BoxProps{}}) {
+					for _, it := range v.Items {
+						@design.Group(design.GroupProps{Class: "justify-between gap-4", BoxProps: box.BoxProps{}}) {
+							@design.Text(design.TextProps{TextProps: text.TextProps{}}) {
+								{ it.Title }
+							}
+							@design.Text(design.TextProps{Class: "font-bold", TextProps: text.TextProps{}}) {
+								{ Money(it.Price) }
+							}
+						}
+					}
+				}
+			}
+			if v.Token != "" {
+				@PostForm("/freeze/confirm", v.CSRF, s.T("ui.freeze.confirm_button")) {
+					@Hidden("t", v.Token)
+					@Submit(s.T("ui.freeze.confirm_button"))
+				}
+			} else if v.Href != "" {
+				@LinkButton(v.Href, s.T("ui.freeze.back"), "outline", "arrow-left")
+			}
+		}
+	}
+}
+
+// EditorFreezesPage lists price freezes with the editor actions, and the
+// sale mode switch of every published item.
+templ EditorFreezesPage(s Shell, v FreezeQueueView) {
+	@Layout(s) {
+		@Frame(s, Section{Kind: "editor", Current: "freezes"}) {
+			@Head(s.T("ui.editor.freezes"), []string{s.T("ui.editor.freezes_meta")}, nil)
+			@Panel(s.T("ui.freeze.items_title"), s.T("ui.freeze.items_lead")) {
+				@Rows(saleItemRows(s, v.Items), s.T("ui.editor.empty"), func(i int) templ.Component {
+					return saleSwitch(s, v, v.Items[i])
+				})
+			}
+			@design.Tabs(design.TabsProps{Label: s.T("ui.a11y.tabs"), Current: v.Status, Items: statusTabs(s, "/editor/freezes", v.Status, freeze.Active, freeze.Pending, freeze.Used, freeze.Canceled)})
+			@Rows(freezeRows(s, v.Freezes), s.T("ui.editor.empty"), func(i int) templ.Component {
+				return freezeDecide(s, v, v.Freezes[i])
+			})
+		}
+	}
+}
+
+templ saleSwitch(s Shell, v FreezeQueueView, it freeze.SaleItem) {
+	@InlineForm("/editor/freezes", v.CSRF) {
+		@Hidden("product", it.ProductID)
+		@Act("mode", otherMode(it.Mode), switchLabel(s, it.Mode), pickStr(it.Mode == freeze.ModeOnSale, "outline", "dark"))
+	}
+}
+
+templ freezeDecide(s Shell, v FreezeQueueView, f freeze.Freeze) {
+	if acts := freezeActions(f); len(acts) > 0 {
+		@InlineForm("/editor/freezes", v.CSRF) {
+			@Hidden("id", f.ID)
+			@Hidden("back_status", v.Status)
+			for _, a := range acts {
+				@Act("action", a, freezeActLabel(s, a), pickStr(a == freeze.ActCancel, "outline", "dark"))
+			}
+		}
+	}
+}
+
+// SaleModePanel is the seller switch of an item (ADR-0037).
+templ SaleModePanel(s Shell, v ItemForm) {
+	@Panel(s.T("ui.seller.sale_title"), s.T("ui.seller.sale_lead")) {
+		@design.Badge(design.BadgeProps{Tone: pickStr(v.Item.SaleMode == freeze.ModeOnSale, "success", "warning"), TextProps: text.TextProps{Attrs: templ.Attributes{"data-sale-mode": v.Item.SaleMode}}}) {
+			{ modeLabel(s, v.Item.SaleMode) }
+		}
+		@InlineForm(SellerItemHref(v.Item.ID)+"/sale", v.CSRF) {
+			@Act("mode", otherMode(v.Item.SaleMode), switchLabel(s, v.Item.SaleMode), pickStr(v.Item.SaleMode == freeze.ModeOnSale, "outline", "dark"))
+		}
+		@design.Text(design.TextProps{Size: "xs", Tone: "muted", TextProps: text.TextProps{}}) {
+			{ s.T("ui.seller.sale_hint") }
+		}
+	}
+}

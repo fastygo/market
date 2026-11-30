@@ -84,6 +84,26 @@ func registerCommands(app *pocketbase.PocketBase) {
 	})
 	app.RootCmd.AddCommand(seller)
 
+	item := &cobra.Command{Use: "item", Short: "Items"}
+	item.AddCommand(&cobra.Command{
+		Use:   "sale <slug> <freeze_only|on_sale>",
+		Short: "Switch an item between price freeze only and on sale (on_sale queues the emails of its active freezes)",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := app.FindFirstRecordByData("products", "slug", args[0])
+			if err != nil {
+				return fmt.Errorf("item sale: no item %q", args[0])
+			}
+			n, err := (&pb.Freezes{App: app}).SetSaleMode(context.Background(), p.Id, args[1])
+			if err != nil {
+				return fmt.Errorf("item sale: %w", err)
+			}
+			fmt.Println(args[0], args[1], "emails queued:", n)
+			return nil
+		},
+	})
+	app.RootCmd.AddCommand(item)
+
 	user := &cobra.Command{Use: "user", Short: "Buyer accounts"}
 	user.AddCommand(&cobra.Command{
 		Use:   "add <email>",

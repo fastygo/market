@@ -26,6 +26,10 @@ type CheckoutView struct {
 	Enabled, Signed  bool
 	CSRF, Key, Terms string
 	Email, ErrorKey  string
+	// Frozen is the frozen unit price per license of the signed-in buyer
+	// (ADR-0037); FreezeNote tells guests a freeze applies at payment.
+	Frozen     map[string]int64
+	FreezeNote bool
 }
 
 // ReturnView is the provider return page.

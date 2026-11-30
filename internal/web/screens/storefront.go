@@ -55,6 +55,7 @@ type ProductView struct {
 	CanReview bool
 	CSRF      string
 	Download  bool
+	Freeze    FreezeView
 }
 
 // CheckoutPageView is GET /checkout/{slug}.
@@ -392,18 +393,31 @@ func checkoutItem(s Shell, v CheckoutPageView) design.CheckoutItemProps {
 
 func orderSummary(s Shell, v CheckoutPageView) design.OrderSummaryProps {
 	o, _ := offerOf(v.P, v.License)
-	total := Money(o.Price)
+	price := o.Price
+	frozen := false
+	if f, ok := v.CV.Frozen[o.License]; ok && f < price.Minor {
+		price.Minor, frozen = f, true
+	}
+	total := Money(price)
 	pay := s.T("ui.checkout.pay") + " " + total
-	if o.Price.Minor == 0 {
+	if price.Minor == 0 {
 		total, pay = s.T("ui.checkout.free"), s.T("ui.product.get_free")
 	}
+	rows := []design.Row{
+		{Label: v.P.Title, Value: total},
+		{Label: s.T("ui.checkout.license"), Value: licenseLabel(s, o.License)},
+	}
+	if frozen {
+		rows = append(rows, design.Row{Label: s.T("ui.checkout.frozen"), Value: tpl(s.T("ui.checkout.frozen_instead"), Money(o.Price)), Tone: "muted"})
+	}
+	rows = append(rows, design.Row{Label: s.T("ui.checkout.delivery"), Value: s.T("ui.checkout.delivery_value"), Tone: "muted"})
+	note := s.T("ui.checkout.note")
+	if v.CV.FreezeNote {
+		note += " " + s.T("ui.checkout.freeze_note")
+	}
 	return design.OrderSummaryProps{Title: s.T("ui.checkout.summary"),
-		Rows: []design.Row{
-			{Label: v.P.Title, Value: total},
-			{Label: s.T("ui.checkout.license"), Value: licenseLabel(s, o.License)},
-			{Label: s.T("ui.checkout.delivery"), Value: s.T("ui.checkout.delivery_value"), Tone: "muted"},
-		},
-		TotalLabel: s.T("ui.checkout.total"), Total: total, Pay: pay, Note: s.T("ui.checkout.note"),
+		Rows:       rows,
+		TotalLabel: s.T("ui.checkout.total"), Total: total, Pay: pay, Note: note,
 		Agree: design.OrderSummaryAgree{Start: s.T("ui.checkout.agree_start"), Terms: s.T("ui.checkout.agree_terms"),
 			And: s.T("ui.checkout.agree_and"), License: s.T("ui.checkout.agree_license"), TermsHref: "/pages/terms", LicenseHref: "/pages/licenses"},
 	}

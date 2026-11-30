@@ -75,7 +75,7 @@ if [ -f go.mod ]; then
   unformatted=$(gofmt -l cmd internal scripts/uisem scripts/fontver scripts/designgen ui/dict ui/design | grep -v '_templ.go' || true)
   test -z "$unformatted" || { echo "verify: gofmt"; echo "$unformatted"; fail=1; }
   go vet ./... || fail=1
-  go test -race -count=1 ./... || fail=1
+  go test -race -count=1 -timeout 25m ./... || fail=1 # the pb package runs real PocketBase cycles; 10m is too tight under -race
 fi
 
 [ "$fail" -eq 0 ] && echo "verify: ok"
