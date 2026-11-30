@@ -231,3 +231,13 @@ Prefer the CLI for partners: it generates the referral code.
   pending requests and moves `offers.regular_price_minor` into
   `price_minor` once `intro_until` passed. Tests: `pbtest.New` puts seed
   and test items `on_sale`; freeze tests switch an item back explicitly.
+- Sales CRM (ADR-0039, module `github.com/fastygo/market-crm`, Apache-2.0):
+  `/editor/sales` for `chief_editor` (CLI grant, migration `1764000016`)
+  and superusers; items, orders per item (paid, license, downloads, mails),
+  freezes, filters, customer card with timeline, CSV export. The module
+  renders through `crm.UI`, implemented by `internal/web/crm.go` with the
+  market screens (`screens/crm.templ`), so Tailwind sees every class.
+  Every email goes through `crmhost.Sender` around the one mail sender and
+  is written to `mail_events` (migration `1764100001_crm_mail_events.go`
+  from the module): queued, then sent or failed with the provider
+  message id. The timeline has no sign-ins (there is no sign-in log).

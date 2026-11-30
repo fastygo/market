@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	crm "github.com/fastygo/market-crm"
+
 	"github.com/fastygo/market/internal/catalog"
 	"github.com/fastygo/market/internal/i18n"
 	"github.com/fastygo/market/internal/platform/money"
@@ -336,5 +338,18 @@ func TestNotFoundHasNoCanonical(t *testing.T) {
 	}
 	if !strings.Contains(body, `<meta name="robots" content="noindex">`) || rec.Header().Get("X-Robots-Tag") != "noindex" {
 		t.Error("404 page is indexable")
+	}
+}
+
+// TestDictionaryCoversCRM: every market-crm key has an English text.
+func TestDictionaryCoversCRM(t *testing.T) {
+	en, err := i18n.Parse(dict.EN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range append(crm.Keys, "ui.nav.editor.sales") {
+		if en.T(k) == k {
+			t.Errorf("missing %s", k)
+		}
 	}
 }

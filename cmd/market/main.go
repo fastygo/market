@@ -233,8 +233,11 @@ func main() {
 				return e.Next()
 			})
 		}
+		// sales CRM (market-crm, ADR-0039) inside the market pipeline
+		sales := h.SalesConfig()
+		h.Extend(func(m *http.ServeMux) { crm.Mount(m, se.App, sales) })
 		wrapped := apis.WrapStdHandler(h)
-		for _, p := range web.AllPatterns() {
+		for _, p := range append(web.AllPatterns(), sales.Patterns()...) {
 			method, path, _ := strings.Cut(p, " ")
 			rt := se.Router.Route(method, path, wrapped)
 			if web.LargeBody(p) {

@@ -13,6 +13,8 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 
+	crm "github.com/fastygo/market-crm"
+
 	"github.com/fastygo/market/internal/account"
 	"github.com/fastygo/market/internal/freeze"
 	"github.com/fastygo/market/internal/i18n"
@@ -88,8 +90,10 @@ func TestFreezeFlowRoutes(t *testing.T) {
 	h := web.New(web.Handler{Catalog: repo, Storefronts: repo, StorefrontCode: "default", Dict: en,
 		Commerce: &web.Commerce{Cabinet: cab, Orders: &ordering.Service{Store: &pb.Orders{App: app}, Tax: ru.TaxPolicy{},
 			Gateways: map[string]payments.Gateway{"fake": fakegw.New([]byte("test-secret"))}, RequiredConsents: []string{"terms"}, Freezes: fz}}, Editorial: &pb.Editorial{App: app}})
+	sales := h.SalesConfig()
+	h.Extend(func(m *http.ServeMux) { crm.Mount(m, app, sales) })
 	outer := http.NewServeMux()
-	for _, p := range web.AllPatterns() {
+	for _, p := range append(web.AllPatterns(), sales.Patterns()...) {
 		outer.Handle(p, h)
 	}
 	srv := httptest.NewServer(outer)
@@ -194,5 +198,29 @@ func TestFreezeFlowRoutes(t *testing.T) {
 	code, body, _ = get("/products/aurora-theme")
 	if code != 200 || strings.Contains(body, `data-freeze=`) || !strings.Contains(body, `/checkout/aurora-theme`) {
 		t.Fatal("product page on sale")
+	}
+
+	// sales CRM (ADR-0039): editors without chief_editor get 403
+	if code, _, _ := get("/editor/sales"); code != http.StatusForbidden {
+		t.Fatalf("crm for an editor: %d", code)
+	}
+	if err := (&pb.Cabinet{App: app}).Grant(context.Background(), "editor@example.com", "chief_editor", "test"); err != nil {
+		t.Fatal(err)
+	}
+	code, body, hdr = get("/editor/sales")
+	if code != 200 || !strings.Contains(body, `data-page="crm"`) || !strings.Contains(body, `href="/editor/sales"`) ||
+		!strings.Contains(body, "Aurora") || hdr.Get("Cache-Control") != "no-store" {
+		t.Fatalf("crm sales %d", code)
+	}
+	code, body, _ = get("/editor/sales?item=" + prod.Id)
+	if code != 200 || !strings.Contains(body, "fan@example.com") {
+		t.Fatalf("crm item %d", code)
+	}
+	code, body, _ = get("/editor/sales/customer?email=fan@example.com")
+	if code != 200 || !strings.Contains(body, "mailto:fan@example.com") || !strings.Contains(body, "Freeze confirmed") {
+		t.Fatalf("crm customer %d", code)
+	}
+	if code, body, hdr := get("/editor/sales/export.csv"); code != 200 || !strings.HasPrefix(hdr.Get("Content-Type"), "text/csv") || !strings.HasPrefix(body, "\ufeff") {
+		t.Fatalf("crm csv %d", code)
 	}
 }

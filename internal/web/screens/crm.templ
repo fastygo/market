@@ -1,0 +1,58 @@
+package screens
+
+import (
+	crm "github.com/fastygo/market-crm"
+	"github.com/fastygo/market/ui/design"
+	"github.com/ui8kit/codegen/generated/templ/ui/box"
+)
+
+// CRMPage frames a sales CRM screen (market-crm, ADR-0039) in the editor
+// cabinet.
+templ CRMPage(s Shell, title string, meta []string, body templ.Component) {
+	@Layout(s) {
+		@Frame(s, Section{Kind: "editor", Current: "sales"}) {
+			@design.Box(design.BoxProps{Class: "flex flex-col gap-6", BoxProps: box.BoxProps{Attrs: templ.Attributes{"data-page": "crm"}}}) {
+				@Head(title, meta, nil)
+				@body
+			}
+		}
+	}
+}
+
+// CRMPanel is a titled card around a CRM block.
+templ CRMPanel(title, lead string, body templ.Component) {
+	@Panel(title, lead) {
+		@body
+	}
+}
+
+// CRMTabs are the CRM filters.
+templ CRMTabs(label, current string, tabs []crm.Tab) {
+	@design.Tabs(design.TabsProps{Label: label, Current: current, Items: crmTabs(tabs)})
+}
+
+// CRMTable is a CRM table as cabinet rows: the first cell is the title,
+// the others are "column: value" lines, linked cells become buttons.
+templ CRMTable(head []string, rows [][]crm.Cell, empty string) {
+	@Rows(crmRows(head, rows), empty, func(i int) templ.Component { return crmLinks(rows[i]) })
+}
+
+templ crmCellLinks(cells []crm.Cell) {
+	for _, c := range cells {
+		@LinkButton(c.Href, c.Text, "outline", "")
+	}
+}
+
+// CRMActions is a row of link buttons.
+templ CRMActions(items []crm.Action) {
+	@design.Group(design.GroupProps{Class: "flex-wrap gap-2", BoxProps: box.BoxProps{}}) {
+		for _, a := range items {
+			@LinkButton(a.Href, a.Label, "outline", a.Icon)
+		}
+	}
+}
+
+// CRMCopy is a read-only value with a copy button.
+templ CRMCopy(title, label, value, cta string) {
+	@design.CopyField(design.CopyFieldProps{Title: title, Label: label, Value: value, Cta: cta})
+}

@@ -82,7 +82,8 @@ func (h *Handler) decorate(ctx context.Context, s *screens.Shell) {
 		return
 	}
 	v := screens.Viewer{Signed: true, Email: p.Email, Name: p.Name, CSRF: h.Commerce.Cabinet.csrf(st.w, r),
-		Vendor: p.Has(cabinet.Vendor), Author: p.Has(cabinet.Author), Partner: p.Has(cabinet.Partner), Editor: p.Has(cabinet.Editor)}
+		Vendor: p.Has(cabinet.Vendor), Author: p.Has(cabinet.Author), Partner: p.Has(cabinet.Partner), Editor: p.Has(cabinet.Editor),
+		Chief: p.Has(cabinet.ChiefEditor)}
 	if len(p.Sellers) > 0 {
 		v.SellerName = p.Sellers[0].Name
 	}

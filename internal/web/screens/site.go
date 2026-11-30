@@ -13,6 +13,7 @@ type Viewer struct {
 	Signed                          bool
 	Email, Name, CSRF               string
 	Vendor, Author, Partner, Editor bool
+	Chief                           bool // chief_editor: the sales CRM
 	SellerName                      string
 }
 
@@ -188,13 +189,17 @@ func sectionNav(s Shell, sec Section) (string, []design.NavItem, []design.NavIte
 			n("overview", "chart-column", "/partner"), n("payouts", "wallet", "/partner/payouts"),
 		}, []design.NavItem{n("rules", "file-text", "/pages/rules")}
 	case "editor":
-		return s.T("ui.section.editor"), []design.NavItem{
+		items := []design.NavItem{
 			n("queue", "inbox", "/editor"), n("products", "package", "/editor/products"), n("releases", "archive", "/editor/releases"),
 			n("articles", "newspaper", "/editor/articles"),
 			n("reviews", "message-square", "/editor/reviews"), n("applications", "badge-check", "/editor/applications"),
 			n("pages", "scale", "/editor/pages"), n("collections", "layers", "/editor/collections"),
 			n("freezes", "lock", "/editor/freezes"),
-		}, []design.NavItem{n("payouts", "wallet", "/editor/payouts")}
+		}
+		if s.Viewer.Chief {
+			items = append(items, n("sales", "chart-column", SalesPath))
+		}
+		return s.T("ui.section.editor"), items, []design.NavItem{n("payouts", "wallet", "/editor/payouts")}
 	}
 	return s.T("ui.section.account"), []design.NavItem{
 		n("purchases", "package", "/account/purchases"), n("saved", "bookmark", "/account/saved"),
