@@ -107,7 +107,7 @@ templ EditorFreezesPage(s Shell, v FreezeQueueView) {
 					return saleSwitch(s, v, v.Items[i])
 				})
 			}
-			@design.Tabs(design.TabsProps{Label: s.T("ui.a11y.tabs"), Current: v.Status, Items: statusTabs(s, "/editor/freezes", v.Status, freeze.Active, freeze.Pending, freeze.Used, freeze.Canceled)})
+			@design.Tabs(design.TabsProps{Label: s.T("ui.a11y.tabs"), Current: v.Status, Items: freezeTabs(s, v.Status)})
 			@Rows(freezeRows(s, v.Freezes), s.T("ui.editor.empty"), func(i int) templ.Component {
 				return freezeDecide(s, v, v.Freezes[i])
 			})

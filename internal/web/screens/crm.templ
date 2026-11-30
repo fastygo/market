@@ -4,6 +4,7 @@ import (
 	crm "github.com/fastygo/market-crm"
 	"github.com/fastygo/market/ui/design"
 	"github.com/ui8kit/codegen/generated/templ/ui/box"
+	"github.com/ui8kit/codegen/generated/templ/ui/text"
 )
 
 // CRMPage frames a sales CRM screen (market-crm, ADR-0039) in the editor
@@ -55,4 +56,22 @@ templ CRMActions(items []crm.Action) {
 // CRMCopy is a read-only value with a copy button.
 templ CRMCopy(title, label, value, cta string) {
 	@design.CopyField(design.CopyFieldProps{Title: title, Label: label, Value: value, Cta: cta})
+}
+
+// CRMDenied is the 403 page of the sales CRM.
+templ CRMDenied(s Shell, title, msg string) {
+	@Layout(s) {
+		@Page("flex flex-col items-center gap-6 py-20 text-center") {
+			@design.Stack(design.StackProps{Class: "max-w-xl items-center gap-3", BoxProps: box.BoxProps{Attrs: templ.Attributes{"data-page": "crm-denied"}}}) {
+				@design.Icon(design.IconProps{Size: "lg", Name: "lock"})
+				@design.Title(design.TitleProps{Size: "section", As: 1, TextProps: text.TextProps{}}) {
+					{ title }
+				}
+				@design.Text(design.TextProps{Tone: "muted", TextProps: text.TextProps{}}) {
+					{ msg }
+				}
+				@LinkButton("/account", s.T("crm.to_account"), "outline", "arrow-left")
+			}
+		}
+	}
 }

@@ -23,6 +23,10 @@ github.com/fastygo/market-crm v0.1.0 h1:IhFQBTmLH2jywWbrr+oCDOxns8z3tkedKEvKW3Nh
 github.com/fastygo/market-crm v0.1.0/go.mod h1:SGPvuxc2C2o0GGW0lFch1u71CoLeUE+itZb1vo2Wz7Y=
 github.com/fastygo/market-crm v0.1.1 h1:QOUksdacHGONCbeNp2ab0Gh7GIcNxXvG5N3ZXUqgJMY=
 github.com/fastygo/market-crm v0.1.1/go.mod h1:SGPvuxc2C2o0GGW0lFch1u71CoLeUE+itZb1vo2Wz7Y=
+github.com/fastygo/market-crm v0.1.2 h1:jjwtuozmZGwBRU3erGUou+DVJe/zvtH5JBNC5aTzKno=
+github.com/fastygo/market-crm v0.1.2/go.mod h1:SGPvuxc2C2o0GGW0lFch1u71CoLeUE+itZb1vo2Wz7Y=
+github.com/fastygo/market-crm v0.1.3 h1:WT1Na2LbNPq/DbS7J3/aglRun6Su/l1xFLYN9YkJ7yI=
+github.com/fastygo/market-crm v0.1.3/go.mod h1:SGPvuxc2C2o0GGW0lFch1u71CoLeUE+itZb1vo2Wz7Y=
 github.com/fatih/color v1.19.0 h1:Zp3PiM21/9Ld6FzSKyL5c/BULoe/ONr9KlbYVOfG8+w=
 github.com/fatih/color v1.19.0/go.mod h1:zNk67I0ZUT1bEGsSGyCZYZNrHuTkJJB+r6Q9VuMi0LE=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=

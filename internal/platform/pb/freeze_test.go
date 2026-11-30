@@ -174,3 +174,19 @@ func TestSellerSaleModeNeedsMembership(t *testing.T) {
 		t.Fatalf("mode changed: %s", st)
 	}
 }
+
+// A free item has no price to freeze: the request is refused and the
+// product page shows no freeze card (catalog.Product.FreezeOnly).
+func TestFreezeRefusesFreeItems(t *testing.T) {
+	r, fz, prodID := freezeRig(t)
+	if _, err := r.app.DB().NewQuery("UPDATE offers SET price_minor = 0 WHERE product = {:p}").Bind(dbx.Params{"p": prodID}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fz.Request(context.Background(), freeze.Request{Email: "free@example.com", ProductSlug: "aurora-theme"}); !errors.Is(err, freeze.ErrNotFrozen) {
+		t.Fatalf("free item freeze: %v", err)
+	}
+	p, err := (&pb.Catalog{App: r.app}).Product(context.Background(), "RUB", "aurora-theme")
+	if err != nil || p.OnSale || p.FreezeOnly() {
+		t.Fatalf("free item: %v on_sale=%v freeze_only=%v price=%d", err, p.OnSale, p.FreezeOnly(), p.Price.Minor)
+	}
+}

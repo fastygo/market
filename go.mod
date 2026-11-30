@@ -7,7 +7,7 @@ replace github.com/ui8kit/codegen/generated/templ => ./ui/kit
 require (
 	github.com/HugoSmits86/nativewebp v1.3.0
 	github.com/a-h/templ v0.3.1070
-	github.com/fastygo/market-crm v0.1.1
+	github.com/fastygo/market-crm v0.1.3
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/pocketbase/dbx v1.12.0
 	github.com/pocketbase/pocketbase v0.40.6

@@ -124,3 +124,8 @@ type Reader interface {
 	// Seller loads an active seller's public profile by slug.
 	Seller(ctx context.Context, slug string) (Seller, error)
 }
+
+// FreezeOnly reports whether the product page shows the price freeze card
+// instead of Buy: the item is not on sale yet and is not free (a free item
+// has no price to freeze; it shows "not available yet" until sales open).
+func (p Product) FreezeOnly() bool { return p.HasOffer && !p.OnSale && p.Price.Minor > 0 }

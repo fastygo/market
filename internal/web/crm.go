@@ -67,6 +67,22 @@ func (u crmUI) Page(r *http.Request, title string, meta []string, body templ.Com
 	})
 }
 
+// Denied implements crm.Denier: the market notice page with status 403.
+func (u crmUI) Denied(r *http.Request, title, msg string) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		s, _, err := u.h.shell(r.Context(), title, "account")
+		if err != nil {
+			return err
+		}
+		if n := nonceFrom(r.Context()); n != "" {
+			ctx = templ.WithNonce(ctx, n)
+		}
+		return screens.CRMDenied(s, title, msg).Render(ctx, w)
+	})
+}
+
+var _ crm.Denier = crmUI{}
+
 func (crmUI) Panel(title, lead string, body templ.Component) templ.Component {
 	return screens.CRMPanel(title, lead, body)
 }

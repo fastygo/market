@@ -201,7 +201,7 @@ func TestFreezeFlowRoutes(t *testing.T) {
 	}
 
 	// sales CRM (ADR-0039): editors without chief_editor get 403
-	if code, _, _ := get("/editor/sales"); code != http.StatusForbidden {
+	if code, body, _ := get("/editor/sales"); code != http.StatusForbidden || !strings.Contains(body, `data-page="crm-denied"`) {
 		t.Fatalf("crm for an editor: %d", code)
 	}
 	if err := (&pb.Cabinet{App: app}).Grant(context.Background(), "editor@example.com", "chief_editor", "test"); err != nil {
@@ -217,7 +217,7 @@ func TestFreezeFlowRoutes(t *testing.T) {
 		t.Fatalf("crm item %d", code)
 	}
 	code, body, _ = get("/editor/sales/customer?email=fan@example.com")
-	if code != 200 || !strings.Contains(body, "mailto:fan@example.com") || !strings.Contains(body, "Freeze confirmed") {
+	if code != 200 || !strings.Contains(body, "mailto:fan@example.com") || !strings.Contains(body, "Freeze confirmed") || strings.Contains(body, ">sent<") {
 		t.Fatalf("crm customer %d", code)
 	}
 	if code, body, hdr := get("/editor/sales/export.csv"); code != 200 || !strings.HasPrefix(hdr.Get("Content-Type"), "text/csv") || !strings.HasPrefix(body, "\ufeff") {

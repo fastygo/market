@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fastygo/market/internal/freeze"
+	"github.com/fastygo/market/ui/design"
 )
 
 // FreezeView is the price freeze form on the product page (ADR-0037).
@@ -43,7 +44,7 @@ func introEnd(t time.Time) string {
 func freezeRows(s Shell, fs []freeze.Freeze) []Row {
 	out := make([]Row, 0, len(fs))
 	for _, f := range fs {
-		row := Row{Title: f.Email, Meta: fmtDate(f.Created), Badge: itemStatus(s, f.Status), Tone: statusTone(f.Status)}
+		row := Row{Title: f.Email, Meta: fmtDate(f.Created), Badge: freezeStatus(s, f.Status), Tone: statusTone(f.Status)}
 		for _, it := range f.Items {
 			row.Lines = append(row.Lines, it.Title+" \u00b7 "+Money(it.Price))
 		}
@@ -112,3 +113,28 @@ func modeLabel(s Shell, mode string) string { return s.T("ui.freeze.mode_" + mod
 func switchLabel(s Shell, mode string) string { return s.T("ui.freeze.switch_" + otherMode(mode)) }
 
 func freezeActLabel(s Shell, act string) string { return s.T("ui.freeze.act_" + act) }
+
+// freezeStatus is the label of a freeze status: a freeze is grammatically
+// feminine in Russian, so it has its own keys instead of ui.status.*.
+func freezeStatus(s Shell, st string) string {
+	switch st {
+	case freeze.Pending:
+		return s.T("ui.freeze.status.pending")
+	case freeze.Active:
+		return s.T("ui.freeze.status.active")
+	case freeze.Used:
+		return s.T("ui.freeze.status.used")
+	case freeze.Canceled:
+		return s.T("ui.freeze.status.canceled")
+	}
+	return st
+}
+
+// freezeTabs are the status filters of /editor/freezes.
+func freezeTabs(s Shell, current string) []design.TabItem {
+	out := []design.TabItem{{ID: "", Label: s.T("ui.editor.all"), Href: "/editor/freezes"}}
+	for _, v := range []string{freeze.Active, freeze.Pending, freeze.Used, freeze.Canceled} {
+		out = append(out, design.TabItem{ID: v, Label: freezeStatus(s, v), Href: "/editor/freezes?status=" + v})
+	}
+	return out
+}

@@ -44,8 +44,8 @@ func (f *Freezes) Request(ctx context.Context, req freeze.Request) (freeze.Outco
 		return freeze.Outcome{}, freeze.ErrOnSale
 	}
 	offer, err := f.App.FindFirstRecordByFilter("offers", "product = {:p} && license_type = 'regular' && active = true", dbx.Params{"p": p.Id})
-	if err != nil {
-		return freeze.Outcome{}, freeze.ErrNotFrozen
+	if err != nil || offer.GetInt("price_minor") <= 0 {
+		return freeze.Outcome{}, freeze.ErrNotFrozen // free items have no price to freeze
 	}
 	now := f.now()
 	out := freeze.Outcome{Email: email}

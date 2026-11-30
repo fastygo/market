@@ -51,8 +51,6 @@ import (
 	"github.com/fastygo/market/ui/dict"
 )
 
-var dictEN *i18n.Dict
-
 // shutdownWait bounds the wait for workers and cron jobs on terminate;
 // it stays below systemd TimeoutStopSec (20 s) minus PocketBase's 1 s
 // HTTP shutdown.
@@ -72,7 +70,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	dictEN = en
 
 	conns := pb.DefaultMaxOpenConns
 	if v, err := strconv.Atoi(os.Getenv("MARKET_DB_MAX_OPEN_CONNS")); err == nil && v > 0 {
@@ -150,7 +147,19 @@ func main() {
 		se.App.Logger().Info("release storage", "mode", storageMode)
 		covers := media.NewStore(filepath.Join(se.App.DataDir(), "media", "covers"))
 		repo := &pb.Catalog{App: se.App, Covers: covers}
-		commerce, svc := wire(se.App, cfg, fake, func(ctx context.Context) string {
+		dictUI := en
+		if loc := os.Getenv("MARKET_LOCALE"); loc != "" && loc != en.Locale {
+			// ui_messages overlay (market i18n import); applied at start
+			if m, err := (&pb.Editorial{App: se.App}).Messages(context.Background(), loc); err != nil {
+				se.App.Logger().Warn("ui messages", "locale", loc, "err", err)
+			} else {
+				dictUI = en.Overlay(loc, m)
+				if r := en.Check(m); len(r.Missing) > 0 {
+					se.App.Logger().Warn("ui messages: keys fall back to English", "locale", loc, "missing", len(r.Missing))
+				}
+			}
+		}
+		commerce, svc := wire(se.App, cfg, dictUI, fake, func(ctx context.Context) string {
 			sf, err := repo.Storefront(ctx, code)
 			if err != nil {
 				return ""
@@ -174,18 +183,6 @@ func main() {
 		}
 		pb.RegisterAuthLimit(se.Router, authLimit, cfg.ClientIP)
 		pb.RegisterSecurityHeaders(se.Router)
-		dictUI := en
-		if loc := os.Getenv("MARKET_LOCALE"); loc != "" && loc != en.Locale {
-			// ui_messages overlay (market i18n import); applied at start
-			if m, err := (&pb.Editorial{App: se.App}).Messages(context.Background(), loc); err != nil {
-				se.App.Logger().Warn("ui messages", "locale", loc, "err", err)
-			} else {
-				dictUI = en.Overlay(loc, m)
-				if r := en.Check(m); len(r.Missing) > 0 {
-					se.App.Logger().Warn("ui messages: keys fall back to English", "locale", loc, "missing", len(r.Missing))
-				}
-			}
-		}
 		h := web.New(web.Handler{Catalog: repo, Storefronts: repo, StorefrontCode: code, Dict: dictUI, Log: se.App.Logger(), Commerce: commerce,
 			BaseURL: cfg.PublicURL, Observe: met, Covers: covers, Editorial: &pb.Editorial{App: se.App}})
 		deriveCover := func(src media.Source) {
@@ -325,7 +322,7 @@ func main() {
 
 // wire builds the ordering and licensing services from env (ADR-0016:
 // secrets only from env; nothing here has a real default).
-func wire(app core.App, cfg config, fake bool, brand func(context.Context) string) (*web.Commerce, *ordering.Service) {
+func wire(app core.App, cfg config, dict *i18n.Dict, fake bool, brand func(context.Context) string) (*web.Commerce, *ordering.Service) {
 	reg := payments.NewRegistry()
 	var fakeGW *fakegw.Gateway
 	if fake {
@@ -374,7 +371,8 @@ func wire(app core.App, cfg config, fake bool, brand func(context.Context) strin
 	mailer := crmhost.Sender{Next: mailSender(app), Journal: crm.Journal{App: app}}
 	freezes := &pb.Freezes{App: app}
 	svc.Freezes = freezes
-	note := &notify.Service{Store: &pb.Account{App: app}, Users: users, Magic: magic, Mailer: mailer, Dict: dictEN,
+	note := &notify.Service{Store: &pb.Account{App: app}, Users: users, Magic: magic, Mailer: mailer, Dict: dict, // emails in the instance locale (ui_messages overlay)
+
 		PublicURL: publicURL, Brand: brand, Freezes: freezes}
 	svc.Outbox = map[string]ordering.OutboxHandler{
 		"email.purchase": func(ctx context.Context, key string, payload json.RawMessage) error {

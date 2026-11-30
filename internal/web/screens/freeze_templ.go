@@ -698,7 +698,7 @@ func EditorFreezesPage(s Shell, v FreezeQueueView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = design.Tabs(design.TabsProps{Label: s.T("ui.a11y.tabs"), Current: v.Status, Items: statusTabs(s, "/editor/freezes", v.Status, freeze.Active, freeze.Pending, freeze.Used, freeze.Canceled)}).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = design.Tabs(design.TabsProps{Label: s.T("ui.a11y.tabs"), Current: v.Status, Items: freezeTabs(s, v.Status)}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

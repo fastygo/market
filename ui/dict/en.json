@@ -924,6 +924,15 @@
     "crm.event.download": "Download",
     "crm.event.freeze": "Freeze requested",
     "crm.event.freeze_confirmed": "Freeze confirmed",
-    "crm.event.mail": "Email"
+    "crm.event.mail": "Email",
+    "crm.denied_title": "Access denied",
+    "crm.to_account": "To my account",
+    "crm.mail.queued": "Queued",
+    "crm.mail.sent": "Sent",
+    "crm.mail.failed": "Failed",
+    "ui.freeze.status.pending": "Awaiting confirmation",
+    "ui.freeze.status.active": "Active",
+    "ui.freeze.status.used": "Used",
+    "ui.freeze.status.canceled": "Canceled"
   }
 }
