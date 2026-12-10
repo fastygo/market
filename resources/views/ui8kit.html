@@ -1,0 +1,9 @@
+{{template "layout" .}}
+{{define "content"}}{{template "layout.section" (render "ui8kit.head" .)}}{{range .D.Blocks}}{{.}}{{end}}{{template "layout.section" (render "ui8kit.names" .)}}{{end}}
+
+{{define "ui8kit.head"}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "stack" "gap" "4" "align" "stretch") "Children" (render "ui8kit.head.inner" .))}}{{end}}
+{{define "ui8kit.head.inner"}}{{template "layout.head" (dict "Title" (t "site.ui8kit_showcase") "Lead" (t "site.showcase_lead" (len .D.Blocks) .D.Total))}}{{ui8kit_render "box" (ui8kit_dict "Class" (ui8kit_cn (rc "group" "gap" "2" "align" "center") "flex-wrap") "Children" (render "ui8kit.actions" .))}}{{end}}
+{{define "ui8kit.actions"}}{{themeToggle}}{{ui8kit_render "button" (ui8kit_dict "Href" "/ui8kit?theme=light" "Class" (rc "button" "variant" "outline" "size" "sm") "Children" (t "site.light"))}}{{ui8kit_render "button" (ui8kit_dict "Href" "/ui8kit?theme=dark" "Class" (rc "button" "variant" "outline" "size" "sm") "Children" (t "site.dark"))}}{{end}}
+{{define "ui8kit.names"}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "stack" "gap" "2" "align" "stretch") "Children" (render "ui8kit.names.inner" .))}}{{end}}
+{{define "ui8kit.names.inner"}}{{ui8kit_render "text" (ui8kit_dict "Tag" "h2" "Class" (rc "title" "size" "xl" "weight" "semibold") "Children" (t "site.blocks_on_this_page"))}}{{ui8kit_render "box" (ui8kit_dict "Class" (ui8kit_cn (rc "group" "gap" "2" "align" "stretch") "flex-wrap") "Children" (render "ui8kit.names.list" .))}}{{end}}
+{{define "ui8kit.names.list"}}{{range .D.Names}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Class" (badgeClass "outline") "Children" .)}}{{end}}{{end}}

@@ -1,0 +1,17 @@
+{{- /* Create/edit form: admin.FormPage. The media <datalist> is raw (no primitive draws it); its
+   options are the kit's select_option. */ -}}
+{{template "admin.layout" .}}
+{{define "content"}}{{ui8kit_render "box" (ui8kit_dict "Class" (ui8kit_cn (rc "group" "gap" "4" "align" "center" "justify" "between") "flex-wrap") "Children" (render "admin.form.top" .))}}
+{{ui8kit_render "form" (ui8kit_dict "Method" "post" "Action" .Action "NoValidate" true "Class" (ui8kit_cn (rc "card") "flex flex-col gap-6") "Children" (render "admin.form.body" .))}}
+<datalist id="media-list">{{range .Media}}{{ui8kit_render "select_option" (ui8kit_dict "Value" . "Children" .)}}{{end}}</datalist>
+{{if and .CanDelete .DeleteURL}}{{ui8kit_render "form" (ui8kit_dict "Method" "post" "Action" .DeleteURL "Attrs" (ui8kit_dict "data-confirm" (t "admin.confirm_delete" (lower .Resource.Label))) "Children" (render "admin.form.delete" .))}}{{end}}{{end}}
+
+{{define "admin.form.top"}}{{ui8kit_render "button" (ui8kit_dict "Href" .Resource.URL "Class" (ui8kit_cn (rc "button" "variant" "ghost") "gap-2") "Children" (render "admin.form.back" .))}}{{ui8kit_render "box" (ui8kit_dict "Class" (ui8kit_cn (rc "group" "gap" "2" "align" "stretch") "flex-wrap") "Children" (render "admin.form.actions" .))}}{{end}}
+{{define "admin.form.back"}}{{icon "chevron-left" 16}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Children" (t "admin.all_of" (lower .Resource.Plural)))}}{{end}}
+{{define "admin.form.actions"}}{{with .PublicURL}}{{ui8kit_render "link" (ui8kit_dict "Href" . "External" true "Class" (ui8kit_cn (rc "button" "variant" "outline") "gap-2") "Children" (render "admin.form.view" .))}}{{end}}{{range .RowActions}}{{ui8kit_render "form" (ui8kit_dict "Method" "post" "Action" .URL "Children" (render "admin.form.action" .))}}{{end}}{{end}}
+{{define "admin.form.view"}}{{icon "external" 16}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Children" (t "admin.view_on_site"))}}{{end}}
+{{define "admin.form.action"}}{{csrfField}}{{ui8kit_render "button" (ui8kit_dict "Type" "submit" "Class" (rc "button" "variant" (or (and .Destructive "destructive") "outline")) "Children" .Label)}}{{end}}
+{{define "admin.form.body"}}{{csrfField}}{{$p := .PreviewURL}}{{ui8kit_render "box" (ui8kit_dict "Class" (ui8kit_cn (rc "grid" "cols" "1-2") "gap-6") "Children" (render "admin.form.fields" .))}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "group" "gap" "2" "align" "stretch" "justify" "end") "Children" (ui8kit_render "button" (ui8kit_dict "Type" "submit" "Class" (ui8kit_cn (rc "button") "gap-2") "Children" (t "admin.save"))))}}{{end}}
+{{define "admin.form.fields"}}{{$p := .PreviewURL}}{{range .Fields}}{{template "admin.field" (dict "F" . "Preview" $p)}}{{end}}{{end}}
+{{define "admin.form.delete"}}{{csrfField}}{{ui8kit_render "button" (ui8kit_dict "Type" "submit" "Class" (ui8kit_cn (rc "button" "variant" "destructive") "gap-2") "Children" (render "admin.form.deletelabel" .))}}{{end}}
+{{define "admin.form.deletelabel"}}{{icon "trash" 16}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Children" (t "admin.delete_named" (lower .Resource.Label)))}}{{end}}

@@ -1,0 +1,4 @@
+{{- /* Server errors (500, 503, …): web.ErrorPage{Status, Title, Message} from the framework,
+   drawn with kit primitives and tokens inside the shared document shell. The card is the shared
+   partial errors/page.html (view "errors.page"). */ -}}
+{{template "document" (dict "Title" (printf "%d · %s" .Status .Title) "NoIndex" true "Body" (render "errors.page" .))}}

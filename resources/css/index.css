@@ -1,0 +1,22 @@
+/* Entry of the kit stylesheet: scripts/css.sh compiles it with the standalone Tailwind v4 CLI
+   into resources/assets/ui8kit.css (embedded, served at /vendor/ui8kit/ui8kit.css). theme.css and
+   kit.css come from the UI8Kit registry (react/utils item) unchanged; brand.css and app.css are ours. */
+@import "./theme.css";
+@import "./kit.css";
+@import "./brand.css";
+@import "./app.css";
+
+/* The whole kit: many classes live in recipes (compose/compose.json) and Go, not in .html. */
+@source "../../internal/ui8kit";
+@source "../views";
+@source "../public/ui.js";
+@source "../../internal";
+
+/* Tailwind also scans the project automatically; keep docs and agent notes out of the CSS so a
+   README edit never changes ui8kit.css. */
+@source not "../../docs";
+@source not "../../deploy";
+@source not "../../.cursor";
+@source not "../../.agents";
+@source not "../../**/*.md";
+@source not "../lang";

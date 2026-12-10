@@ -16,3 +16,5 @@ pb_data/
 *.har
 *.backup
 /designgen
+/market
+/market-lgo

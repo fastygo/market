@@ -1,0 +1,20 @@
+/* App-level styles of the starter's screens (the brand layer, not UI8Kit blocks): the base type
+   scale and the one app widget with no UI8Kit part yet (the kanban board). Tokens only.
+   Listed as ui8px deviations in docs/ui8kit.md. */
+@layer base {
+  body { font-size: 15px; line-height: 1.5; }
+  h1, h2, h3, h4 { line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
+  [hidden] { display: none !important; }
+}
+
+@layer components {
+
+  .kanban { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 16px; align-items: flex-start; }
+  .kanban__col { flex: 0 0 288px; background: var(--color-muted); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .kanban__head { display: flex; justify-content: space-between; align-items: center; padding: 8px; font-weight: 600; font-size: 14px; }
+  .kanban__list { display: flex; flex-direction: column; gap: 8px; min-height: 48px; }
+  .kanban__card { background: var(--color-card); border: 1px solid var(--color-border); border-radius: calc(var(--radius) * 0.6); padding: 8px 16px; cursor: grab; font-size: 14px; }
+  .kanban__move { display: flex; gap: 8px; }
+  .kanban__card.is-dragging { opacity: 0.5; }
+  .kanban__list.is-over { outline: 2px dashed var(--color-ring); outline-offset: 2px; border-radius: calc(var(--radius) * 0.6); }
+}

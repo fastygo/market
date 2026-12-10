@@ -1,0 +1,24 @@
+{{- /* Admin shell: sidebar, top bar and content, from UI8Kit primitives. Every page passes a struct
+   that embeds admin.Shell (.Brand .Path .Title .Nav .System .Links .Me) and defines "content".
+   The document tags come from the shared shell in document.html. */ -}}
+{{define "admin.layout"}}{{template "document" (dict "Title" (printf "%s · %s" .Title .Brand) "NoIndex" true "Body" (render "admin.layout.body" .))}}{{end}}
+{{define "admin.layout.body"}}{{ui8kit_render "link" (ui8kit_dict "Href" "#main" "Class" "sr-only focus:not-sr-only" "Children" (t "common.skip_to_content"))}}
+{{ui8kit_render "box" (ui8kit_dict "Class" "grid min-h-screen grid-cols-1 lg:grid-cols-5" "Children" (render "admin.layout.grid" .))}}{{end}}
+
+{{define "admin.layout.grid"}}{{ui8kit_render "box" (ui8kit_dict "Tag" "aside" "Class" (ui8kit_cn (rc "stack" "gap" "4" "align" "stretch") "bg-muted p-4 lg:col-span-1") "Attrs" (ui8kit_dict "aria-label" (t "admin.admin_navigation")) "Children" (render "admin.layout.sidebar" .))}}{{ui8kit_render "box" (ui8kit_dict "Class" "flex min-w-0 flex-col lg:col-span-4" "Children" (render "admin.layout.column" .))}}{{end}}
+
+{{define "admin.layout.sidebar"}}{{ui8kit_render "link" (ui8kit_dict "Href" .Path "Class" (ui8kit_cn (rc "group" "gap" "2" "align" "center") "p-2 font-bold") "Children" (render "admin.layout.brand" .))}}{{ui8kit_render "box" (ui8kit_dict "Tag" "nav" "Class" (rc "stack" "gap" "2" "align" "stretch") "Children" (render "admin.layout.nav" .))}}{{end}}
+{{define "admin.layout.brand"}}{{icon "layers" 20}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Children" .Brand)}}{{end}}
+{{define "admin.layout.nav"}}{{template "admin.layout.item" (dict "Label" (t "admin.dashboard") "URL" .Path "Icon" "dashboard" "Active" .DashboardActive)}}
+{{range .Nav}}{{template "admin.layout.group" .Label}}{{range .Items}}{{template "admin.layout.item" (dict "Label" .Label "URL" .URL "Icon" .Icon "Active" .Active)}}{{end}}{{end}}
+{{template "admin.layout.group" (t "admin.system")}}{{range .System}}{{template "admin.layout.item" (dict "Label" .Label "URL" .URL "Icon" .Icon "Active" .Active)}}{{end}}{{range .Links}}{{template "admin.layout.item" (dict "Label" .Label "URL" .URL "Icon" .Icon "Active" false)}}{{end}}{{end}}
+{{define "admin.layout.group"}}{{ui8kit_render "text" (ui8kit_dict "Tag" "p" "Class" "px-2 pt-2 text-xs font-semibold text-muted-foreground" "Children" .)}}{{end}}
+{{define "admin.layout.item"}}{{ui8kit_render "link" (ui8kit_dict "Href" .URL "AriaCurrent" (or (and .Active "page") "") "Class" (ui8kit_cn "flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent" (or (and .Active "bg-accent font-medium text-foreground") "text-muted-foreground")) "Children" (render "admin.layout.item.inner" .))}}{{end}}
+{{define "admin.layout.item.inner"}}{{icon .Icon 16}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Children" .Label)}}{{end}}
+
+{{define "admin.layout.column"}}{{ui8kit_render "box" (ui8kit_dict "Tag" "header" "Class" (ui8kit_cn (rc "group" "gap" "4" "align" "center" "justify" "between") "h-14 px-6") "Children" (render "admin.layout.top" .))}}{{ui8kit_render "separator" (ui8kit_dict "Class" (rc "separator"))}}{{ui8kit_render "box" (ui8kit_dict "Tag" "main" "Class" (ui8kit_cn (rc "stack" "gap" "6" "align" "stretch") "p-6 lg:p-8") "Attrs" (ui8kit_dict "id" "main" "tabindex" "-1") "Children" (render "admin.layout.main" .))}}{{end}}
+{{define "admin.layout.top"}}{{ui8kit_render "text" (ui8kit_dict "Tag" "h1" "Class" (ui8kit_cn (rc "title" "size" "lg" "weight" "semibold") "truncate") "Children" .Title)}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "group" "gap" "2" "align" "center") "Children" (render "admin.layout.me" .))}}{{end}}
+{{define "admin.layout.me"}}{{themeToggle}}{{with .Me}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Class" "text-sm text-muted-foreground" "Children" (printf "%s · %s" (or .Name .Email) .Role))}}{{end}}{{ui8kit_render "form" (ui8kit_dict "Method" "post" "Action" (printf "%s/logout" .Path) "Children" (render "admin.layout.logout" .))}}{{end}}
+{{define "admin.layout.logout"}}{{csrfField}}{{ui8kit_render "button" (ui8kit_dict "Type" "submit" "Class" (ui8kit_cn (rc "button" "variant" "outline" "size" "sm") "gap-2") "Children" (render "admin.layout.logout.label" .))}}{{end}}
+{{define "admin.layout.logout.label"}}{{icon "log-out" 16}}{{ui8kit_render "text" (ui8kit_dict "Tag" "span" "Children" (t "admin.sign_out"))}}{{end}}
+{{define "admin.layout.main"}}{{with session "status"}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "alert" "variant" "success") "Attrs" (ui8kit_dict "role" "status") "Children" (str .))}}{{end}}{{if errors}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "alert" "variant" "destructive") "Attrs" (ui8kit_dict "role" "alert") "Children" (t "admin.fix_fields"))}}{{end}}{{render "content" .}}{{end}}

@@ -1,0 +1,10 @@
+{{- /* Sign-in page: LoginPage{Brand, Path, Driver}. */ -}}
+{{template "document" (dict "Title" (t "admin.sign_in_title" .Brand) "NoIndex" true "Body" (render "admin.login.page" .))}}
+{{define "admin.login.page"}}{{ui8kit_render "box" (ui8kit_dict "Tag" "main" "Class" "flex min-h-screen items-center justify-center bg-muted p-4" "Attrs" (ui8kit_dict "id" "main") "Children" (render "admin.login.card" .))}}{{end}}
+{{define "admin.login.card"}}{{ui8kit_render "box" (ui8kit_dict "Tag" "section" "Class" (ui8kit_cn (rc "card") "flex w-full max-w-sm flex-col gap-6") "Children" (render "admin.login.body" .))}}{{end}}
+{{define "admin.login.body"}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "stack" "gap" "2" "align" "stretch") "Children" (render "admin.login.head" .))}}{{if eq .Driver "local"}}{{ui8kit_render "form" (ui8kit_dict "Method" "post" "Action" (printf "%s/login" .Path) "NoValidate" true "Class" (rc "stack" "gap" "4" "align" "stretch") "Children" (render "admin.login.form" .))}}{{else}}{{ui8kit_render "box" (ui8kit_dict "Class" (rc "alert") "Attrs" (ui8kit_dict "role" "status") "Children" (t "admin.oidc_notice" .Driver))}}{{end}}{{end}}
+{{define "admin.login.head"}}{{ui8kit_render "text" (ui8kit_dict "Tag" "h1" "Class" (rc "title" "size" "2xl" "weight" "semibold") "Children" .Brand)}}{{ui8kit_render "text" (ui8kit_dict "Tag" "p" "Class" "text-sm text-muted-foreground" "Children" (t "admin.sign_in_lead"))}}{{end}}
+{{define "admin.login.form"}}{{csrfField}}
+{{template "form.field" (dict "Name" "email" "Label" (t "common.email") "Type" "email" "Required" true "Autocomplete" "username")}}
+{{template "form.field" (dict "Name" "password" "Label" (t "admin.password") "Type" "password" "Required" true "Autocomplete" "current-password" "Value" "")}}
+{{ui8kit_render "button" (ui8kit_dict "Type" "submit" "Class" (ui8kit_cn (rc "button") "w-full") "Children" (t "admin.sign_in"))}}{{end}}

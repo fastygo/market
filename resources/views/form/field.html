@@ -1,0 +1,10 @@
+{{- /* One labelled form field of the public site: (dict "Name" "email" "Label" (t "common.email") "Type" "email"
+   "Kind" "textarea" "Required" true "Help" "..." "Value" .Current "Autocomplete" "email"). The
+   error and the old input come from the session (error / old helpers). */ -}}
+{{ui8kit_render "box" (ui8kit_dict "Class" (rc "stack" "gap" "2" "align" "stretch") "Children" (render "form.field.inner" .))}}
+{{define "form.field.inner"}}{{$id := printf "field-%s" .Name}}{{$err := error .Name}}{{$help := printf "%s-help" $id}}
+{{ui8kit_render "label" (ui8kit_dict "For" $id "Class" (rc "label") "Children" (printf "%s%s" .Label (or (and .Required " *") "")))}}
+{{if eq (str .Kind) "textarea"}}{{ui8kit_render "textarea" (ui8kit_dict "ID" $id "Name" .Name "Rows" 6 "Required" .Required "Value" (old .Name .Value) "AriaInvalid" (or (and $err "true") "") "AriaDescribedBy" (or (and (or .Help $err) $help) "") "Class" (rc "textarea"))}}
+{{else}}{{ui8kit_render "input" (ui8kit_dict "ID" $id "Name" .Name "Type" (or .Type "text") "Required" .Required "Value" (old .Name .Value) "AriaInvalid" (or (and $err "true") "") "AriaDescribedBy" (or (and (or .Help $err) $help) "") "Attrs" (ui8kit_dict "autocomplete" (or .Autocomplete "off")) "Class" (rc "input"))}}{{end}}
+{{if $err}}{{ui8kit_render "text" (ui8kit_dict "Tag" "p" "Class" "text-sm text-destructive" "Attrs" (ui8kit_dict "id" $help) "Children" $err)}}{{else if .Help}}{{ui8kit_render "text" (ui8kit_dict "Tag" "p" "Class" "text-sm text-muted-foreground" "Attrs" (ui8kit_dict "id" $help) "Children" .Help)}}{{end}}
+{{end}}
