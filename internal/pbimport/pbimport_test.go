@@ -29,19 +29,19 @@ func fixture(t *testing.T) string {
 		`CREATE TABLE _superusers (id TEXT, email TEXT, password TEXT, created TEXT, updated TEXT)`,
 		`INSERT INTO _superusers VALUES ('su1', 'root@example.com', '$2a$10$abcdefghijklmnopqrstuuOJSqvXwqzW8s8xJt2b6Pz4XzQx0X5iK', '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z')`,
 		`CREATE TABLE users (id TEXT, email TEXT, name TEXT, verified BOOLEAN, password TEXT, tokenKey TEXT, created TEXT, updated TEXT)`,
-		`INSERT INTO users VALUES ('u1', 'buyer@example.com', 'Покупатель', 1, '', 'tk1', '2026-01-02 03:04:05.000Z', '2026-01-03 03:04:05.000Z')`,
+		`INSERT INTO users VALUES ('u1', 'buyer@example.com', 'Buyer', 1, '', 'tk1', '2026-01-02 03:04:05.000Z', '2026-01-03 03:04:05.000Z')`,
 		`CREATE TABLE sellers (id TEXT, slug TEXT, display_name TEXT, status TEXT, is_operator BOOLEAN, commission_bps NUMERIC, created TEXT, updated TEXT)`,
-		`INSERT INTO sellers VALUES ('s1', 'studio', 'Студия', 'active', 0, 1500.0, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z')`,
+		`INSERT INTO sellers VALUES ('s1', 'studio', 'Studio', 'active', 0, 1500.0, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z')`,
 		`CREATE TABLE products (id TEXT, slug TEXT, title TEXT, status TEXT, seller TEXT, description TEXT, excerpt TEXT, attributes JSON, rating_avg NUMERIC, created TEXT, updated TEXT)`,
 		`INSERT INTO products VALUES
-			('p1', 'theme', 'Тема', 'published', 's1', 'Описание', 'Кратко', '{"stack":"go"}', 4.5, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z'),
-			('p2', 'draft-theme', 'Черновик', 'in_review', 's1', '', '', 'null', 0, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z'),
-			('p3', 'orphan', 'Без продавца', 'published', 'missing', '', '', '', 0, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z')`,
+			('p1', 'theme', 'Theme', 'published', 's1', 'Description', 'Short', '{"stack":"go"}', 4.5, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z'),
+			('p2', 'draft-theme', 'Draft', 'in_review', 's1', '', '', 'null', 0, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z'),
+			('p3', 'orphan', 'No seller', 'published', 'missing', '', '', '', 0, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z')`,
 		`CREATE TABLE offers (id TEXT, product TEXT, seller TEXT, license_type TEXT, price NUMERIC, currency TEXT, active BOOLEAN, created TEXT, updated TEXT)`,
 		`INSERT INTO offers VALUES ('o1', 'p1', 's1', 'regular', 290000, 'RUB', 1, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z'),
 			('o3', 'p3', 's1', 'regular', 100, 'RUB', 1, '2026-01-02 03:04:05.000Z', '2026-01-02 03:04:05.000Z')`,
 		`CREATE TABLE pages (id TEXT, slug TEXT, title TEXT, status TEXT, body TEXT, kind TEXT, version TEXT, updated_by TEXT, created TEXT, updated TEXT)`,
-		`INSERT INTO pages VALUES ('pg1', 'terms', 'Условия', 'published', '# Условия', 'legal', '2', 'admin', '2026-01-02 03:04:05.000Z', '2026-01-04 03:04:05.000Z')`,
+		`INSERT INTO pages VALUES ('pg1', 'terms', 'Terms', 'published', '# Terms', 'legal', '2', 'admin', '2026-01-02 03:04:05.000Z', '2026-01-04 03:04:05.000Z')`,
 	} {
 		if _, err := src.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q[:40], err)
@@ -99,7 +99,7 @@ func TestImport(t *testing.T) {
 	if n := count(t, ctx, `SELECT COUNT(*) FROM entries WHERE kind = 'page' AND metadata LIKE '%"page_kind":"legal"%' AND published_at IS NOT NULL`); n != 1 {
 		t.Fatal("page metadata and published_at")
 	}
-	if n := count(t, ctx, `SELECT COUNT(*) FROM entries WHERE (kind = 'seller' AND id = 's1' AND title = 'Студия') OR (kind = 'offer' AND id = 'o1')`); n != 2 {
+	if n := count(t, ctx, `SELECT COUNT(*) FROM entries WHERE (kind = 'seller' AND id = 's1' AND title = 'Studio') OR (kind = 'offer' AND id = 'o1')`); n != 2 {
 		t.Fatalf("seller/offer entries: %d", n)
 	}
 	if n := count(t, ctx, `SELECT COUNT(*) FROM sellers WHERE id = 's1' AND commission_bps = 1500`); n != 1 {

@@ -14,12 +14,12 @@ import (
 func TestEditorialFlows(t *testing.T) {
 	ctx := newCtx(t)
 	e := &sqlstore.Editorial{Locale: "ru"}
-	if _, err := db.Exec(ctx, `INSERT INTO users (id, email, name, token_key) VALUES ('ed1', 'author@example.com', 'Автор', 'k')`); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO users (id, email, name, token_key) VALUES ('ed1', 'author@example.com', ?, 'k')`, "\u0410\u0432\u0442\u043e\u0440"); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Run("articles: submit, queue, publish", func(t *testing.T) {
-		a, err := e.SaveArticle(ctx, editorial.Article{Title: "Как выбрать тему", Slug: "how-to-choose", Body: "# Текст\n\nАбзац", Kind: "guide"}, "ed1", true)
+		a, err := e.SaveArticle(ctx, editorial.Article{Title: "\u041a\u0430\u043a \u0432\u044b\u0431\u0440\u0430\u0442\u044c \u0442\u0435\u043c\u0443", Slug: "how-to-choose", Body: "# \u0422\u0435\u043a\u0441\u0442\n\n\u0410\u0431\u0437\u0430\u0446", Kind: "guide"}, "ed1", true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,11 +50,11 @@ func TestEditorialFlows(t *testing.T) {
 	})
 
 	t.Run("pages", func(t *testing.T) {
-		if err := e.SavePage(ctx, editorial.Page{Slug: "delivery", Title: "Доставка", Body: "Мгновенно", Kind: "info", Status: "published"}, "ed1"); err != nil {
+		if err := e.SavePage(ctx, editorial.Page{Slug: "delivery", Title: "\u0414\u043e\u0441\u0442\u0430\u0432\u043a\u0430", Body: "\u041c\u0433\u043d\u043e\u0432\u0435\u043d\u043d\u043e", Kind: "info", Status: "published"}, "ed1"); err != nil {
 			t.Fatal(err)
 		}
 		p, err := e.Page(ctx, "delivery")
-		if err != nil || p.Title != "Доставка" || p.BodyHTML == "" {
+		if err != nil || p.Title != "\u0414\u043e\u0441\u0442\u0430\u0432\u043a\u0430" || p.BodyHTML == "" {
 			t.Fatalf("page %+v %v", p, err)
 		}
 		all, _ := e.Pages(ctx)
@@ -67,11 +67,13 @@ func TestEditorialFlows(t *testing.T) {
 	})
 
 	t.Run("collections take product slugs", func(t *testing.T) {
-		if err := e.SaveCollection(ctx, editorial.Collection{Title: "Подборка", Slug: "picks", Status: "published", ProductIDs: []string{"aurora-theme", "nordic-theme", "no-such"}}); err != nil {
+		if err := e.SaveCollection(ctx, editorial.Collection{Title: "\u041f\u043e\u0434\u0431\u043e\u0440\u043a\u0430", Slug: "picks", Status: "published", ProductIDs: []string{"aurora-theme", "nordic-theme", "no-such"}}); err != nil {
 			t.Fatal(err)
 		}
 		cols, _ := e.PublishedCollections(ctx)
-		i := slices.IndexFunc(cols, func(c editorial.Collection) bool { return c.Title == "Подборка" })
+		i := slices.IndexFunc(cols, func(c editorial.Collection) bool {
+			return c.Title == "\u041f\u043e\u0434\u0431\u043e\u0440\u043a\u0430"
+		})
 		if i < 0 {
 			t.Fatal("published collection missing")
 		}
@@ -89,22 +91,22 @@ func TestEditorialFlows(t *testing.T) {
 		if err := db.SelectOneInto(ctx, &p, `SELECT id, seller_id FROM entries WHERE kind = 'product' AND slug = 'aurora-theme'`); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.AddReview(ctx, editorial.Review{ProductID: p.ID, UserID: "ed1", Rating: 5, Body: "Отлично"}); !errors.Is(err, editorial.ErrDenied) {
+		if err := e.AddReview(ctx, editorial.Review{ProductID: p.ID, UserID: "ed1", Rating: 5, Body: "\u041e\u0442\u043b\u0438\u0447\u043d\u043e"}); !errors.Is(err, editorial.ErrDenied) {
 			t.Fatalf("review without a purchase: %v", err)
 		}
 		entitle(t, ctx, "rv1", "ed1", p.Seller, p.ID, "CODE-RV1")
-		if err := e.AddReview(ctx, editorial.Review{ProductID: p.ID, UserID: "ed1", Rating: 4, Body: "Хорошо", AuthorName: "Автор"}); err != nil {
+		if err := e.AddReview(ctx, editorial.Review{ProductID: p.ID, UserID: "ed1", Rating: 4, Body: "\u0425\u043e\u0440\u043e\u0448\u043e", AuthorName: "\u0410\u0432\u0442\u043e\u0440"}); err != nil {
 			t.Fatal(err)
 		}
 		held, _ := e.Reviews(ctx, "pending")
 		if len(held) != 1 {
 			t.Fatalf("held reviews %d", len(held))
 		}
-		if err := e.ModerateReview(ctx, held[0].ID, "published", "Спасибо"); err != nil {
+		if err := e.ModerateReview(ctx, held[0].ID, "published", "\u0421\u043f\u0430\u0441\u0438\u0431\u043e"); err != nil {
 			t.Fatal(err)
 		}
 		pub, _ := e.ProductReviews(ctx, p.ID)
-		if len(pub) != 1 || pub[0].Reply != "Спасибо" {
+		if len(pub) != 1 || pub[0].Reply != "\u0421\u043f\u0430\u0441\u0438\u0431\u043e" {
 			t.Fatalf("product reviews %+v", pub)
 		}
 		var rating struct {
@@ -120,12 +122,12 @@ func TestEditorialFlows(t *testing.T) {
 	})
 
 	t.Run("ui messages", func(t *testing.T) {
-		n, err := e.ImportMessages(ctx, "ru", map[string]string{"ui.site.home": "Главная", "ui.site.catalog": "Каталог"})
+		n, err := e.ImportMessages(ctx, "ru", map[string]string{"ui.site.home": "\u0413\u043b\u0430\u0432\u043d\u0430\u044f", "ui.site.catalog": "\u041a\u0430\u0442\u0430\u043b\u043e\u0433"})
 		if err != nil || n != 2 {
 			t.Fatalf("import %d %v", n, err)
 		}
 		m, _ := e.Messages(ctx, "ru")
-		if m["ui.site.home"] != "Главная" {
+		if m["ui.site.home"] != "\u0413\u043b\u0430\u0432\u043d\u0430\u044f" {
 			t.Fatalf("messages %v", m)
 		}
 		c, err := e.Counts(ctx)
