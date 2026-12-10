@@ -58,7 +58,7 @@ func (im *importer) users(ctx context.Context) error {
 			"id": id, "email": r.str("email"), "name": r.str("name"), "verified": r.bool("verified"),
 			"password_hash": hash, "avatar_media_id": avatar, "locale": r.str("locale"),
 			"pd_consent_version": r.str("pd_consent_version"), "marketing_opt_in": r.bool("marketing_opt_in"),
-			"created_at": r.time("created"), "updated_at": r.time("updated"),
+			"token_key": r.str("tokenKey"), "created_at": r.time("created"), "updated_at": r.time("updated"),
 		}); err != nil {
 			return err
 		}

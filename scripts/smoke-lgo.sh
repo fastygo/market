@@ -3,11 +3,16 @@
 # check the public URLs, the admin login and every admin resource. Usage:
 #   scripts/smoke-lgo.sh <market-lgo binary> [pb_data dir]
 # HEADLESS=1 checks a -tags headless build (no /admin). DB_CONNECTION=postgres + DATABASE_URL in the environment select PostgreSQL; the default is SQLite in a temp dir.
+# Without a pb_data dir the placeholder catalog is seeded (SEED_DEMO) and a fake-gateway purchase
+# runs end to end: checkout form, provider page, webhook, inbox/outbox ticks, receipt, ledger,
+# entitlement, purchase email and the signed /dl link.
 set -euo pipefail
 BIN=$(realpath "$1"); PB=${2:-}
 DIR=$(mktemp -d); PORT=${SMOKE_PORT:-18093}; B=http://127.0.0.1:$PORT
 export APP_ENV=local APP_DATA_DIR=$DIR APP_KEY=base64:$(head -c32 /dev/urandom | base64)
 export ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
+export MARKET_FAKE_GATEWAY=1 MARKET_PUBLIC_URL=$B MARKET_MAIL_PROVIDER=file
+if [ -z "$PB" ]; then export SEED_DEMO=true; fi
 cd "$DIR"
 "$BIN" migrate --no-interaction >/dev/null
 "$BIN" db:seed --no-interaction >/dev/null
@@ -33,6 +38,24 @@ for r in $(curl -s -b "$DIR/cj" $B/admin | grep -o 'href="/admin/r/[^"]*' | sed 
 fi
 if [ -n "$PB" ]; then
   for s in $(curl -s $B/sitemap.xml | grep -o '<loc>[^<]*' | sed "s#<loc>http://[^/]*##"); do check 200 "$s"; done
+fi
+if [ -z "$PB" ]; then
+  # a purchase with the fake gateway (guest checkout form -> provider page -> webhook)
+  CO=$(curl -s -c "$DIR/cj" -b "$DIR/cj" $B/checkout/aurora-theme)
+  CS=$(echo "$CO" | grep -o 'name="csrf" value="[^"]*' | sed 's/.*value="//')
+  KEY=$(echo "$CO" | grep -o 'name="key" value="[^"]*' | sed 's/.*value="//')
+  PAY=$(curl -s -c "$DIR/cj" -b "$DIR/cj" -o /dev/null -w '%{redirect_url}' -X POST $B/checkout/form -H "Origin: $B" \
+    --data-urlencode csrf=$CS --data-urlencode key=$KEY --data-urlencode product=aurora-theme --data-urlencode license=regular \
+    --data-urlencode email=buyer@example.com --data-urlencode terms=1)
+  case "$PAY" in */fakepay/*) echo "ok   checkout -> ${PAY#$B}";; *) echo "FAIL checkout: no provider redirect ($PAY)"; fail=1;; esac
+  RET=$(curl -s -b "$DIR/cj" -o /dev/null -w '%{redirect_url}' -X POST -H 'Content-Type: application/x-www-form-urlencoded' "$PAY/succeed")
+  case "$RET" in */checkout/return/*) echo "ok   paid -> ${RET#$B}";; *) echo "FAIL fake payment: $RET"; fail=1;; esac
+  DL=""; for i in $(seq 1 40); do
+    DL=$(curl -s -b "$DIR/cj" "$RET" | grep -o 'href="/dl/[^"]*' | head -1 | sed 's/href="//'); [ -n "$DL" ] && break; sleep 0.25
+  done
+  if [ -n "$DL" ]; then echo "ok   download link on the return page"; check 302 "$DL"; else echo "FAIL no /dl link after payment"; fail=1; fi
+  for i in $(seq 1 40); do ls "$DIR"/mail/*paid.eml >/dev/null 2>&1 && break; sleep 0.25; done
+  if ls "$DIR"/mail/*paid.eml >/dev/null 2>&1; then echo "ok   purchase email (outbox tick)"; else echo "FAIL no purchase email"; fail=1; fi
 fi
 if grep -qi 'panic' serve.log; then echo "FAIL: panic in serve.log"; fail=1; fi
 exit $fail

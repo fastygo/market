@@ -35,6 +35,7 @@ func createMarketTables(ctx context.Context) error {
 		t.Text("locale").Default("")
 		t.Text("pd_consent_version").Default("")
 		t.BigInteger("marketing_opt_in").Default(db.Raw("0"))
+		t.Text("token_key").Default("")
 		t.Text("created_at").Nullable()
 		t.Text("updated_at").Nullable()
 	}); err != nil {

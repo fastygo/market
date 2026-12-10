@@ -26,7 +26,9 @@ import (
 	"github.com/fastygo/market/database/seeders"
 	"github.com/fastygo/market/internal/admin"
 	"github.com/fastygo/market/internal/i18n"
+	"github.com/fastygo/market/internal/marketapp"
 	"github.com/fastygo/market/internal/media"
+	"github.com/fastygo/market/internal/ordering"
 	"github.com/fastygo/market/internal/pbimport"
 	"github.com/fastygo/market/internal/platform/sqlstore"
 	"github.com/fastygo/market/internal/ui8kit/blocks"
@@ -86,7 +88,21 @@ func register(app *laravel.Registrar) error {
 			panelRoutes(route, s)
 		}
 	})
-	store := &storefront{s: s}
+	// the money path (ADR-0040 phase 2): ordering, payments, licensing, receipts, price freezes,
+	// mail and the buyer cabinet on the SQL adapters, with their workers and cron jobs as ticks
+	repo := &sqlstore.Catalog{}
+	com, err := marketapp.Build(marketapp.Options{DataDir: s.DataDir, Log: slog.Default(), Getenv: func(k string) string { return app.Env().String(k, "") }, Brand: func(ctx context.Context) string {
+		sf, err := repo.Storefront(ctx, s.Storefront)
+		if err != nil {
+			return ""
+		}
+		return sf.BrandName
+	}})
+	if err != nil {
+		return err
+	}
+	app.Ticks(com.Ticks()...)
+	store := &storefront{s: s, com: com}
 	// The storefront keeps its own CSRF, sessions and headers (ADR-0027, ADR-0032), so it lives
 	// outside the web stack; ServeMux precedence leaves /admin, /media/{file}, /vendor and
 	// /healthz to the framework.
@@ -100,13 +116,14 @@ func register(app *laravel.Registrar) error {
 // the database (the ui_messages overlay and the cover variants need it).
 type storefront struct {
 	s    *services.Services
+	com  *marketapp.Commerce
 	once sync.Once
 	h    http.Handler
 	err  error
 }
 
 func (st *storefront) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	st.once.Do(func() { st.h, st.err = Storefront(r.Context(), st.s) })
+	st.once.Do(func() { st.h, st.err = Storefront(r.Context(), st.s, st.com) })
 	if st.err != nil {
 		slog.Error("storefront", "err", st.err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -116,8 +133,9 @@ func (st *storefront) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // Storefront builds the market storefront handler on the SQL adapters (phase 1 of ADR-0040: the
-// catalog, the blog, pages, collections and covers; the money path is still on PocketBase).
-func Storefront(ctx context.Context, s *services.Services) (*web.Handler, error) {
+// catalog, the blog, pages, collections and covers; phase 2: the money path from com, nil for
+// a catalog-only handler).
+func Storefront(ctx context.Context, s *services.Services, com *marketapp.Commerce) (*web.Handler, error) {
 	en, err := i18n.Parse(dict.EN)
 	if err != nil {
 		return nil, err
@@ -154,6 +172,18 @@ func Storefront(ctx context.Context, s *services.Services) (*web.Handler, error)
 			}
 		}()
 	}
-	return web.New(web.Handler{Catalog: repo, Storefronts: repo, StorefrontCode: s.Storefront, Dict: dictUI,
+	var wc *web.Commerce
+	if com != nil {
+		com.SetDict(dictUI)
+		wc = com.Web
+		if sf, err := com.Orders.Store.Storefront(ctx, s.Storefront); err != nil {
+			slog.Warn("storefront for gateway check", "code", s.Storefront, "err", err)
+		} else {
+			for _, w := range ordering.MissingGateways(sf.Providers, com.Orders.Gateways) {
+				slog.Warn("storefront method has no gateway", "storefront", s.Storefront, "detail", w)
+			}
+		}
+	}
+	return web.New(web.Handler{Catalog: repo, Storefronts: repo, StorefrontCode: s.Storefront, Dict: dictUI, Commerce: wc,
 		Log: slog.Default(), BaseURL: s.PublicURL, Covers: covers, Editorial: ed, Now: time.Now}), nil
 }

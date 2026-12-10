@@ -13,6 +13,12 @@
 - CI (`.github/workflows/ci.yml`): both binaries, hygiene gates, SQLite smoke (full and headless,
   fresh and imported), PostgreSQL smoke, Windows smoke. Dependabot with no pull requests.
 - `docs/migration-from-pocketbase.md`: inventory, mapping, phases, deviations.
+- Laravel Go money path (ADR-0040 phase 2): `internal/marketapp` wires ordering, YooKassa and the
+  fake gateway, webhooks, the inbox/outbox workers and the cron jobs (as ticks), licensing and
+  `/dl`, refunds, receipts, price freezes, the buyer cabinet and mail on `internal/platform/sqlstore`;
+  an SMTP sender (`internal/mail/smtpmail`) and the `mail_events` journal without PocketBase;
+  `SEED_DEMO=true` seeds the placeholder catalog; the PocketBase money tests run on SQLite and
+  PostgreSQL; the smoke script buys an item with the fake gateway.
 
 ### Removed
 - The committed `market` binary (now ignored).

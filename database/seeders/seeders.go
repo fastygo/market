@@ -14,6 +14,7 @@ import (
 	"github.com/fastygo/market/internal/admin"
 	"github.com/fastygo/market/internal/boot"
 	"github.com/fastygo/market/internal/codexmap"
+	"github.com/fastygo/market/internal/platform/sqlstore"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
 
@@ -54,7 +55,14 @@ func Database(ctx context.Context) error {
 	if err := seedTaxonomies(ctx); err != nil {
 		return err
 	}
-	return seedStorefront(ctx)
+	if err := seedStorefront(ctx); err != nil {
+		return err
+	}
+	if s.SeedDemo {
+		// the PocketBase placeholder catalog (six products, offers, releases, the fake card provider)
+		return sqlstore.SeedCatalog(ctx)
+	}
+	return nil
 }
 
 // seedStorefront adds the default storefront (the PocketBase seed values with the StorEEE brand,

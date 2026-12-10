@@ -86,7 +86,7 @@ jobs:
         run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
 
   postgres:
-    name: PostgreSQL smoke (pb:import)
+    name: PostgreSQL (Go tests, fresh smoke, pb:import)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -114,7 +114,21 @@ jobs:
           ./market migrate up --dir "$RUNNER_TEMP/pb_data"
           ./market demo seed --dir "$RUNNER_TEMP/pb_data"
       - run: go build -o market-lgo ./cmd/market-lgo
-      - name: Smoke on PostgreSQL
+      - name: Go tests on PostgreSQL (SQL adapters, money path)
+        env:
+          TEST_DATABASE_URL: postgres://market:market@127.0.0.1:5432/market_test?sslmode=disable
+        run: |
+          PGPASSWORD=market psql -h 127.0.0.1 -U market -d market -c "CREATE DATABASE market_test"
+          go test -count=1 ./internal/platform/sqlstore/... ./tests/...
+      - name: Smoke on PostgreSQL (fresh database, fake-gateway purchase)
+        env:
+          DB_CONNECTION: postgres
+          DATABASE_URL: postgres://market:market@127.0.0.1:5432/market_fresh?sslmode=disable
+          SMOKE_PORT: "18095"
+        run: |
+          PGPASSWORD=market psql -h 127.0.0.1 -U market -d market -c "CREATE DATABASE market_fresh"
+          scripts/smoke-lgo.sh ./market-lgo
+      - name: Smoke on PostgreSQL (pb:import)
         env:
           DB_CONNECTION: postgres
           DATABASE_URL: postgres://market:market@127.0.0.1:5432/market?sslmode=disable

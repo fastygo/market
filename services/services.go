@@ -32,7 +32,7 @@ type Services struct {
 	AdminEnabled bool
 	// AdminAuth is ADMIN_AUTH: local (passwords) or oidc (not implemented, answers 501).
 	AdminAuth string
-	// SeedDemo is SEED_DEMO (default false); the market has no demo seeder yet.
+	// SeedDemo is SEED_DEMO (default false): db:seed adds the placeholder catalog (sqlstore.SeedCatalog).
 	SeedDemo bool
 	// Production is APP_ENV=production.
 	Production bool

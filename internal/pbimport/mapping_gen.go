@@ -25,6 +25,7 @@ var Tables = []Table{
 		{Name: "locale", Kind: "text", Source: "locale", Target: "", Required: false},
 		{Name: "pd_consent_version", Kind: "text", Source: "pd_consent_version", Target: "", Required: false},
 		{Name: "marketing_opt_in", Kind: "bool", Source: "marketing_opt_in", Target: "", Required: false},
+		{Name: "token_key", Kind: "text", Source: "tokenKey", Target: "", Required: false},
 		{Name: "created_at", Kind: "time", Source: "created", Target: "", Required: false},
 		{Name: "updated_at", Kind: "time", Source: "updated", Target: "", Required: false},
 	}},

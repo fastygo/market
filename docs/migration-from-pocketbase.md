@@ -23,7 +23,12 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
 1. **Done (this commit series).** Schema (SQLite and PostgreSQL, one migration), the admin panel
    for every collection, the public catalog and editorial pages on SQL, the PocketBase importer
    `market-lgo pb:import <pb_data>`, a smoke script, CI.
-2. **Next.** Port `internal/platform/pb` to `sqlstore` for ordering, payments (YooKassa + the fake
+2. **In progress.** Done: the money path on `sqlstore` and `internal/marketapp` (checkout and
+   order creation, YooKassa and the fake gateway, webhooks with `payment_events` idempotency, the
+   inbox/outbox workers, licenses/entitlements and `/dl`, refunds, receipts (`tax_documents`), the
+   price freeze, mail through SMTP/Unisender/Resend/files journaled in `mail_events`, the guest
+   checkout form and the buyer's order pages); the PocketBase money tests run on SQLite and
+   PostgreSQL (`internal/platform/sqlstore/money_test.go`). Remaining: port `internal/platform/pb` to `sqlstore` for payments (YooKassa + the fake
    gateway), webhooks and `payment_events`, the outbox workers, licensing and downloads (`/dl`),
    refunds and tax documents (receipts), price freezes, the cabinet (magic links, sessions, roles,
    applications), the seller cabinet (items, media, releases upload and moderation, team, finance),
@@ -69,7 +74,7 @@ bcrypt hash, so buyers sign in with the same password.
 | Market table | PocketBase source | Columns (target ← source when renamed) | Notes |
 | --- | --- | --- | --- |
 | `media` | files | path (new), original_name (new), mime (new), size (new), alt (new), owner_type (new), owner_id (new), field (new) | every PocketBase file field (covers, galleries, avatars, images) becomes a media row; the file moves to $APP_DATA_DIR/media/ |
-| `users` | users | email, name, verified, password_hash ← password, avatar_media_id ← avatar, locale, pd_consent_version, marketing_opt_in | buyers, authors, vendors, partners; tokenKey and emailVisibility are dropped (no PocketBase tokens), the bcrypt hash is kept |
+| `users` | users | email, name, verified, password_hash ← password, avatar_media_id ← avatar, locale, pd_consent_version, marketing_opt_in, token_key ← tokenKey | buyers, authors, vendors, partners; the bcrypt hash and tokenKey are kept (sessions sign with it; rotating it ends them), emailVisibility is dropped |
 | `user_roles` | user_roles | user_id ← user, role, status, granted_by, note |  |
 | `role_applications` | role_applications | user_id ← user, role, status, message, store_name, store_slug, website, decided_by, decided_at, decision_note |  |
 | `storefronts` | storefronts | code, hosts, commerce_mode, region, countries, currency, default_locale, locales, tax_display, modules, enabled_providers, brand, order_number_prefix |  |
@@ -126,16 +131,25 @@ PocketBase); `/admin`, `/media/{file}` and `/healthz` are Laravel routes. Pocket
 
 ### Cron jobs and hooks
 
-`market_db_optimize` (hourly), `market_payment_timeouts` (every minute), `market_freezes` and
-`market_reconcile` (every 5 minutes) and the outbox workers move to the Laravel scheduler and queue
-in phase 2/3. The product cover hook (WebP derivation on create/update) runs at storefront start for
+`market_payment_timeouts` (every minute), `market_freezes` and `market_reconcile` (every 5 minutes)
+and the inbox/outbox workers (every 2 s) are Laravel ticks of the server process
+(`marketapp.Commerce.Ticks`: one process runs them, as with PocketBase; several replicas would each
+run them, which the leases and conditional updates tolerate). `market_db_optimize` is phase 3. The product cover hook (WebP derivation on create/update) runs at storefront start for
 every product cover on the new stack; the panel hook on save is phase 2.
 
 ### Environment
 
 `MARKET_*` variables keep their names where the feature exists: `MARKET_STOREFRONT`,
-`MARKET_LOCALE`, `MARKET_CONTENT_LOCALE`, `MARKET_PUBLIC_URL`/`MARKET_BASE_URL` now; the payment,
-mail, S3 and secret variables with phase 2. Laravel adds `APP_ENV`, `APP_KEY`, `APP_DATA_DIR`,
+`MARKET_LOCALE`, `MARKET_CONTENT_LOCALE`, `MARKET_PUBLIC_URL`/`MARKET_BASE_URL`, the secrets
+(`MARKET_SESSION_SECRET`, `MARKET_DOWNLOAD_SECRET`), payments (`MARKET_FAKE_GATEWAY`,
+`MARKET_YOOKASSA_*`, `MARKET_PAYMENT_*`), storage (`MARKET_S3_*`, `MARKET_FILES_DIR`), proxies
+(`MARKET_TRUSTED_PROXIES`, `MARKET_CLIENT_IP_HEADER`) and mail (`MARKET_MAIL_*`), read by the same
+checks as `cmd/market` (`internal/marketapp/config.go`; `APP_ENV` other than `production` counts as
+development, like `MARKET_DEV=1`). New on Laravel Go: `MARKET_SMTP_HOST`, `MARKET_SMTP_PORT`,
+`MARKET_SMTP_USERNAME`, `MARKET_SMTP_PASSWORD`, `MARKET_SMTP_TLS` (the PocketBase admin mail
+settings are gone; `MARKET_MAIL_PROVIDER` defaults to `smtp` when `MARKET_SMTP_HOST` is set, else
+`file`) and `MARKET_OPERATOR_TOKEN` (32+ characters, the bearer token of operator commands such as
+the refund endpoint; PocketBase superuser tokens are gone). Laravel adds `APP_ENV`, `APP_KEY`, `APP_DATA_DIR`,
 `DB_CONNECTION`, `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_ENABLED`.
 
 ## Importing a PocketBase market
@@ -163,5 +177,11 @@ optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/medi
   `referral`; payments keep `seller_id`, `raw`, `next_reconcile_at`, `legal_entity`.
 - `entries.review_state` / `review_note` carry the market's moderation states that Codex v0.4 has
   no status for (`in_review`, `rejected`).
+- The buyer API takes the session token (the cabinet cookie value, `v1.<id>.<exp>.<mac>`) as its
+  bearer token instead of a PocketBase auth token; passwords are bcrypt (imported PocketBase
+  hashes are bcrypt too and keep working).
+- Rows start at `version` 1 (PocketBase's `status_version` started at 0).
+- `SEED_DEMO=true` seeds the placeholder catalog with the items on sale (PocketBase seeded them
+  freeze_only).
 - New sellers/offers created in the panel get their `entries` row at the next storefront start
   (`SyncKinds`), not on save, until the panel save hooks of phase 2.
