@@ -24,6 +24,9 @@
   `internal/crm` (a `crm.Reader` per stack); metrics listener; placeholder pages in `db:seed`;
   `cmd/market-lgo` no longer links PocketBase (`metrics/dbxmetrics` keeps the dbx hooks for
   `cmd/market`).
+- Laravel Go operator commands: `role:grant`, `seller:vat`, `seller:add-member`, `item:sale`,
+  `user:add`, `user:password`, `i18n:check`, `i18n:import`, `demo:seed` (same arguments and guards
+  as the PocketBase `market role grant` etc.); the `market:db-optimize` hourly tick.
 
 ### Removed
 - The committed `market` binary (now ignored).

@@ -103,7 +103,14 @@ func (c *Cabinet) SetPassword(ctx context.Context, userID, password string) erro
 	if err != nil {
 		return cabinet.ErrNotFound
 	}
-	return (&Users{}).SetPassword(ctx, u.GetString("email"), password)
+	hash, err := HashPassword(password)
+	if err != nil {
+		return err
+	}
+	// a new token key ends the other sessions, as PocketBase did on a password change
+	_, err = execN(ctx, `UPDATE users SET password_hash = {:h}, token_key = {:k}, updated_at = {:now} WHERE id = {:id}`,
+		P{"h": hash, "k": NewTokenKey(), "now": stamp(c.now()), "id": u.Id})
+	return err
 }
 
 type appRow struct {

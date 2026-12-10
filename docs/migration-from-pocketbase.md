@@ -34,11 +34,12 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
    `sqlstore.CRM` here, `crmhost.Reader` in `cmd/market`); metrics (write transaction stats,
    `MARKET_METRICS_ADDR` loopback listener). The PocketBase money, cabinet, authoring, release,
    freeze and download tests run on SQLite and PostgreSQL (`internal/platform/sqlstore/*_test.go`).
-   `cmd/market-lgo` links no PocketBase package. Remaining: the CLI commands and cron jobs as
-   Laravel commands, the order routes in `ui8kit/contract` `openapi.json` (managed/v1) and the
+   `cmd/market-lgo` links no PocketBase package. The operator CLI is Laravel commands
+   (`commands/market.go`, checked by the smoke script) and every PocketBase cron job is a tick.
+   Remaining: the order routes in `ui8kit/contract` `openapi.json` (managed/v1) and the
    managed API/MCP of the starter mapped onto entries, Unicode search on SQLite, entries rows on
    panel save, the UI8Kit template pass.
-3. **Cut-over.** CLI commands and cron jobs as Laravel commands and schedule, a production import
+3. **Cut-over.** A production import
    rehearsal on a copy of `pb_data`, then delete `cmd/market`, `internal/platform/pb`,
    `internal/migrations`, the PocketBase dependency, and rename `cmd/market-lgo` to `market`.
 
@@ -130,14 +131,25 @@ PocketBase); `/admin`, `/media/{file}` and `/healthz` are Laravel routes. Pocket
 | `migrate` (auto) | `migrate`, `db:seed` (first admin, taxonomy, default storefront) |
 | `superuser upsert` | `admin:user <email>` |
 | -- | `pb:import <pb_data> [--locale]` |
-| `role grant`, `seller vat`, `seller add-member`, `item sale`, `user add`, `user password`, `i18n check`, `i18n import`, `demo seed` | phase 3 (the panel covers roles, stores, members, sale mode, customers and UI messages now) |
+| `role grant <email> <role>` | `role:grant <email> <role>` |
+| `seller vat <slug> yes\|no` | `seller:vat <slug> yes\|no` |
+| `seller add-member <slug> <email> [role]` | `seller:add-member <slug> <email> [role]` |
+| `item sale <slug> freeze_only\|on_sale` | `item:sale <slug> freeze_only\|on_sale` |
+| `user add <email>` | `user:add <email>` |
+| `user password <email>` (stdin) | `user:password <email>` (stdin) |
+| `i18n check <file>`, `i18n import <file> [--force]` | `i18n:check <file>`, `i18n:import <file> [--force]` |
+| `demo seed` (`MARKET_DEMO=1`) | `demo:seed` (`MARKET_DEMO=1`) |
+
+Laravel commands are named `group:verb`, so the space becomes a colon (deviation in naming only;
+the arguments, guards and output are the same).
 
 ### Cron jobs and hooks
 
 `market_payment_timeouts` (every minute), `market_freezes` and `market_reconcile` (every 5 minutes)
 and the inbox/outbox workers (every 2 s) are Laravel ticks of the server process
 (`marketapp.Commerce.Ticks`: one process runs them, as with PocketBase; several replicas would each
-run them, which the leases and conditional updates tolerate). `market_db_optimize` is phase 3. The product cover hook (WebP derivation on create/update) runs at storefront start for
+run them, which the leases and conditional updates tolerate). `market_db_optimize` is the hourly `market:db-optimize` tick (`PRAGMA optimize` on SQLite;
+PostgreSQL relies on autovacuum/autoanalyze). The product cover hook (WebP derivation on create/update) runs at storefront start for
 every product cover on the new stack; the panel hook on save is phase 2.
 
 ### Environment

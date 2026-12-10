@@ -8,6 +8,6 @@ import (
 )
 
 // All are the application's commands.
-var All = []laravel.Command{
+var All = append([]laravel.Command{
 	&admin.UserCommand{},
-}
+}, Market()...)

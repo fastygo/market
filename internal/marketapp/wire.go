@@ -11,8 +11,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
-	"github.com/fastygo/market/internal/admin"
-	"github.com/fastygo/market/internal/platform/metrics"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,6 +18,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/fastygo/market/internal/admin"
+	"github.com/fastygo/market/internal/platform/metrics"
+	"go.laravel.com/db"
 
 	laravel "go.laravel.com"
 
@@ -230,6 +232,16 @@ func (c *Commerce) Ticks() []laravel.Tick {
 			}
 			if n, err := c.Freezes.PromoteRegularPrices(ctx); err != nil || n > 0 {
 				c.Log.Info("regular prices", "offers", n, "err", err)
+			}
+			return nil
+		}},
+		// hourly planner statistics on SQLite (PocketBase's market_db_optimize); PostgreSQL has
+		// autovacuum/autoanalyze
+		{Name: "market:db-optimize", Every: time.Hour, When: server, Run: func(ctx context.Context) error {
+			if db.From(ctx).Dialect() == db.SQLite {
+				if _, err := db.Exec(ctx, "PRAGMA optimize"); err != nil {
+					c.Log.Warn("db optimize", "err", err)
+				}
 			}
 			return nil
 		}},

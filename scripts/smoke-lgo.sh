@@ -7,7 +7,7 @@
 # runs end to end: checkout form, provider page, webhook, inbox/outbox ticks, receipt, ledger,
 # entitlement, purchase email and the signed /dl link.
 set -euo pipefail
-BIN=$(realpath "$1"); PB=${2:-}
+BIN=$(realpath "$1"); PB=${2:-}; ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DIR=$(mktemp -d); PORT=${SMOKE_PORT:-18093}; B=http://127.0.0.1:$PORT
 export APP_ENV=local APP_DATA_DIR=$DIR APP_KEY=base64:$(head -c32 /dev/urandom | base64)
 export ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
@@ -17,6 +17,20 @@ cd "$DIR"
 "$BIN" migrate --no-interaction >/dev/null
 "$BIN" db:seed --no-interaction >/dev/null
 if [ -n "$PB" ]; then "$BIN" pb:import "$PB"; fi
+if [ -z "$PB" ]; then
+  # operator commands (cmd/market's role/seller/item/user/i18n/demo as Laravel commands)
+  cli() { if "$BIN" "$@" >/dev/null 2>&1; then echo "ok   cli $*"; else echo "FAIL cli $*"; fail_cli=1; fi; }
+  fail_cli=0
+  cli user:add ops@example.com
+  echo "a-long-enough-password-1" | cli user:password ops@example.com
+  cli role:grant ops@example.com vendor
+  cli seller:vat ops-store no
+  cli seller:add-member godudy ops@example.com staff
+  cli item:sale nordic-theme freeze_only
+  cli i18n:check "$ROOT/ui/dict/en.json"
+  MARKET_DEMO=1 MARKET_DEMO_PASSWORD=demo-password-1 cli demo:seed
+  [ "$fail_cli" = 0 ] || { echo "FAIL operator commands"; exit 1; }
+fi
 "$BIN" serve --host 127.0.0.1 --port "$PORT" > serve.log 2>&1 &
 PID=$!; trap 'kill $PID 2>/dev/null; rm -rf "$DIR"' EXIT
 for i in $(seq 1 50); do curl -fs -o /dev/null $B/healthz && break; sleep 0.2; done
