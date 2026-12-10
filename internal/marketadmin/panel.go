@@ -20,7 +20,7 @@ import (
 // Option lists of the panel (the Codex and market values).
 var (
 	entryStatus   = admin.Choices("draft", "Draft", "pending", "Pending", "scheduled", "Scheduled", "published", "Published", "archived", "Archived", "trashed", "Trashed")
-	entryKinds    = admin.Choices("product", "Product", "article", "Article", "news", "News", "guide", "Guide", "page", "Page", "collection", "Collection")
+	entryKinds    = admin.Choices("product", "Product", "article", "Article", "news", "News", "guide", "Guide", "page", "Page", "collection", "Collection", "offer", "Offer", "seller", "Seller")
 	visibility    = admin.Choices("public", "Public", "private", "Private")
 	reviewStates  = admin.Choices("", "None", "in_review", "In review", "rejected", "Rejected")
 	commentStatus = admin.Choices("approved", "Approved", "hold", "Hold", "spam", "Spam", "trash", "Trash")
@@ -157,16 +157,18 @@ func catalog() []admin.Resource {
 				admin.RelationField("product_id", "entries", "title").Req().WithLabel("Product"),
 				admin.RelationField("seller_id", "sellers", "display_name").Req().WithLabel("Store"),
 				admin.NewField("license_type", admin.Text).Req().WithDefault("regular"),
-				admin.NewField("price_minor", admin.Money).WithLabel("Price").Req(),
-				admin.NewField("regular_price_minor", admin.Money).WithLabel("Regular price"),
+				admin.NewField("price", admin.Money).WithLabel("Price").Req(),
+				admin.NewField("regular_price", admin.Money).WithLabel("Regular price"),
 				admin.NewField("currency", admin.Text).Req().WithDefault("RUB"),
 				admin.NewField("tax_category", admin.Text).Req().WithDefault("digital_goods"),
 				admin.NewField("support_months", admin.Number).WithDefault("0"),
+				admin.NewField("sku", admin.Text).WithLabel("SKU"),
+				admin.NewField("stock", admin.Number).WithHelp("Empty = unlimited (digital goods)"),
 				admin.NewField("active", admin.Boolean),
 			).
 			List(admin.NewTable(
 				admin.RelationColumn("product_id", "entries", "title").WithLabel("Product"),
-				admin.TextColumn("license_type"), admin.MoneyColumn("price_minor").WithLabel("Price").Sort(),
+				admin.TextColumn("license_type"), admin.MoneyColumn("price").WithLabel("Price").Sort(),
 				admin.TextColumn("currency"), admin.BooleanColumn("active"),
 			)),
 		admin.NewResource("product_releases").Labels("Release", "Releases").WithSlug("releases").WithIcon("archive").InGroup("Catalog").Order(12).Title("version").
@@ -248,26 +250,26 @@ func readOnly(table, singular, plural, icon string, order int, title string, col
 func sales() []admin.Resource {
 	return []admin.Resource{
 		admin.NewResource("orders").WithIcon("cart").InGroup("Sales").Order(30).Title("number").ReadOnlyResource().
-			Fields(admin.NewField("number", admin.Text), admin.SelectField("status", orderStatus), admin.NewField("buyer_email", admin.Email),
+			Fields(admin.NewField("number", admin.Text), admin.SelectField("status", orderStatus), admin.NewField("customer_email", admin.Email),
 				admin.NewField("total_minor", admin.Money).WithLabel("Total"), admin.NewField("currency", admin.Text), admin.NewField("paid_at", admin.Text)).
-			List(admin.NewTable(admin.TextColumn("number").Search(), admin.TextColumn("buyer_email").Search(),
+			List(admin.NewTable(admin.TextColumn("number").Search(), admin.TextColumn("customer_email").Search(),
 				admin.MoneyColumn("total_minor").WithLabel("Total").Sort(), admin.TextColumn("currency"),
 				admin.BadgeColumn("status").WithTones("paid", "info", "fulfilled", "success", "cancelled", "danger", "refunded", "warning"),
 				admin.DateColumn("created_at").Sort()).WithFilters(admin.SelectFilter("status", orderStatus)).SortBy("created_at", true)),
-		readOnly("order_items", "Order item", "Order items", "list", 31, "title_snapshot",
-			admin.RelationColumn("order_id", "orders", "number").WithLabel("Order"), admin.TextColumn("title_snapshot").Search(),
-			admin.TextColumn("license_type"), admin.MoneyColumn("line_minor").WithLabel("Line"), admin.DateColumn("created_at").Sort()),
+		readOnly("order_lines", "Order line", "Order lines", "list", 31, "title",
+			admin.RelationColumn("order_id", "orders", "number").WithLabel("Order"), admin.TextColumn("title").Search(),
+			admin.TextColumn("license_type"), admin.MoneyColumn("total_minor").WithLabel("Line"), admin.DateColumn("created_at").Sort()),
 		readOnly("payments", "Payment", "Payments", "dollar", 32, "provider_payment_id",
 			admin.RelationColumn("order_id", "orders", "number").WithLabel("Order"), admin.TextColumn("provider"), admin.TextColumn("provider_payment_id").Search(),
 			admin.MoneyColumn("amount_minor").WithLabel("Amount"), admin.BadgeColumn("status"), admin.DateColumn("created_at").Sort()),
 		readOnly("refunds", "Refund", "Refunds", "undo", 33, "idempotency_key",
 			admin.RelationColumn("order_id", "orders", "number").WithLabel("Order"), admin.MoneyColumn("amount_minor").WithLabel("Amount"),
-			admin.TextColumn("reason_code"), admin.BadgeColumn("status"), admin.DateColumn("created_at").Sort()),
-		readOnly("entitlements", "Licence", "Licences", "key", 34, "purchase_code",
-			admin.TextColumn("purchase_code").Search(), admin.RelationColumn("product_id", "entries", "title").WithLabel("Product"),
-			admin.RelationColumn("user_id", "users", "email").WithLabel("Buyer"), admin.BadgeColumn("status"), admin.DateColumn("created_at").Sort()),
+			admin.TextColumn("reason"), admin.BadgeColumn("status"), admin.DateColumn("created_at").Sort()),
+		readOnly("entitlements", "Licence", "Licences", "key", 34, "code",
+			admin.TextColumn("code").Search(), admin.RelationColumn("product_id", "entries", "title").WithLabel("Product"),
+			admin.RelationColumn("customer_id", "users", "email").WithLabel("Customer"), admin.BadgeColumn("status"), admin.DateColumn("created_at").Sort()),
 		readOnly("downloads", "Download", "Downloads", "download", 35, "id",
-			admin.RelationColumn("entitlement_id", "entitlements", "purchase_code").WithLabel("Licence"), admin.DateColumn("at"), admin.DateColumn("created_at").Sort()),
+			admin.RelationColumn("entitlement_id", "entitlements", "code").WithLabel("Licence"), admin.DateColumn("at"), admin.DateColumn("created_at").Sort()),
 		readOnly("ledger_entries", "Ledger entry", "Ledger", "book", 36, "txn_id",
 			admin.TextColumn("txn_id").Search(), admin.TextColumn("account"), admin.MoneyColumn("amount_minor").WithLabel("Amount"),
 			admin.TextColumn("currency"), admin.TextColumn("ref_type"), admin.DateColumn("created_at").Sort()),

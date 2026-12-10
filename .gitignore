@@ -18,3 +18,4 @@ pb_data/
 /designgen
 /market
 /market-lgo
+__pycache__/

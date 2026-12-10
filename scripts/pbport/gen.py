@@ -29,6 +29,10 @@ def go_col(col, kind, extra):
         return f't.Text("{col}").Nullable(){unique}'
     if base in ("int", "bool"):
         return f't.BigInteger("{col}").Default(db.Raw("0")){unique}'
+    if base == "nint":
+        return f't.BigInteger("{col}").Nullable(){unique}'
+    if base == "ver":
+        return f't.BigInteger("{col}").Default(db.Raw("1")){unique}'
     if base == "real":
         return f't.Double("{col}").Default(db.Raw("0")){unique}'
     if base in ("json", "time"):

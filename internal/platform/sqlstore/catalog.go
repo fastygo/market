@@ -61,7 +61,7 @@ type productRow struct {
 
 // minPrice is the lowest active offer in the storefront currency (one correlated subquery per
 // returned row, no N+1).
-const minPrice = `(SELECT MIN(o.price_minor) FROM offers o WHERE o.product_id = e.id AND o.active = 1 AND o.currency = ?)`
+const minPrice = `(SELECT MIN(o.price) FROM offers o WHERE o.product_id = e.id AND o.active = 1 AND o.currency = ?)`
 
 // productSelect reads public products: Codex entries of kind product, published and listed.
 // The first ? is the currency of minPrice.
@@ -246,11 +246,11 @@ func (c *Catalog) Product(ctx context.Context, currency, slug string) (catalog.P
 	}
 	offers, err := db.Select[struct {
 		License string `db:"license_type"`
-		Price   int64  `db:"price_minor"`
+		Price   int64  `db:"price"`
 		Support int    `db:"support_months"`
-		Regular int64  `db:"regular_price_minor"`
-	}](ctx, `SELECT license_type, price_minor, support_months, regular_price_minor FROM offers
-		WHERE product_id = ? AND active = 1 AND currency = ? ORDER BY price_minor`, r.ID, currency)
+		Regular int64  `db:"regular_price"`
+	}](ctx, `SELECT license_type, price, support_months, regular_price FROM offers
+		WHERE product_id = ? AND active = 1 AND currency = ? ORDER BY price`, r.ID, currency)
 	if err != nil {
 		return p, fmt.Errorf("catalog: offers: %w", err)
 	}

@@ -24,7 +24,7 @@ func register(name string, run func(ctx context.Context) error) {
 }
 
 // key is the text ULID primary key (Rust: admin::migrate::id).
-func key(t *schema.Blueprint) { t.Text("id").Primary() }
+func key(t *schema.Blueprint) { t.Text("id"); t.Primary("id") }
 
 // stamps are created_at and updated_at as ISO-8601 text (Rust: admin::migrate::timestamps).
 func stamps(t *schema.Blueprint) {

@@ -6,7 +6,7 @@ internal/pbimport/mapping_gen.go and the mapping table in docs/migration-from-po
 
 Column kinds: text (NOT NULL default ''), ntext (nullable text), int (BIGINT default 0),
 bool (BIGINT 0/1), real (DOUBLE default 0), json (text, nullable), time (ISO-8601 text, nullable),
-ref:<table> (nullable text FK, set null), req:<table> (text FK, restrict), own:<table> (text FK,
+nint (nullable BIGINT), ver (record version, BIGINT default 1), ref:<table> (nullable text FK, set null), req:<table> (text FK, restrict), own:<table> (text FK,
 cascade), media (nullable text FK to media).
 """
 
@@ -67,7 +67,7 @@ table("sellers", "sellers", [
     ("status", "text", None, ""), ("contract_version", "text", None, ""), ("headline", "text", None, ""),
     ("bio", "text", None, ""), ("avatar_media_id", "media", "avatar", ""), ("website", "text", None, ""),
     ("joined_at", "time", None, ""),
-])
+], note="manifest kind seller (codex commerce.manifest.json): the id is also an entries row of kind seller (title = display_name, content = bio); legal and tax fields stay here")
 
 table("seller_members", "seller_members", [
     ("seller_id", "own:sellers", None, ""), ("user_id", "own:users", None, ""), ("role", "text", None, ""),
@@ -128,9 +128,11 @@ table("ui_messages", "ui_messages", [
 # --- commerce -------------------------------------------------------------------------------
 table("offers", "offers", [
     ("product_id", "own:entries", None, ""), ("seller_id", "req:sellers", None, ""), ("license_type", "text", None, ""),
-    ("price_minor", "int", None, ""), ("regular_price_minor", "int", None, ""), ("currency", "text", None, ""),
-    ("tax_category", "text", None, ""), ("support_months", "int", None, ""), ("active", "bool", None, ""),
-], uniques=[("product_id", "license_type", "currency")], indexes=[("seller_id",)])
+    ("price", "int", "price_minor", ""), ("regular_price", "int", "regular_price_minor", ""), ("currency", "text", None, ""),
+    ("tax_category", "text", None, ""), ("support_months", "int", None, ""), ("stock", "nint", "-", ""),
+    ("sku", "text", "-", ""), ("active", "bool", None, ""),
+], uniques=[("product_id", "license_type", "currency")], indexes=[("seller_id",)],
+   note="manifest kind offer (codex commerce.manifest.json): the id is also an entries row of kind offer; price/regular_price are money (integer minor units); stock NULL = unlimited")
 
 table("product_releases", "product_releases", [
     ("product_id", "own:entries", None, ""), ("seller_id", "req:sellers", None, ""), ("version", "text", None, ""),
@@ -141,31 +143,31 @@ table("product_releases", "product_releases", [
 ], uniques=[("product_id", "version")], indexes=[("seller_id",), ("status",)])
 
 table("orders", "orders", [
-    ("number", "text", None, "unique"), ("buyer_id", "req:users", None, ""), ("buyer_email", "text", None, ""),
+    ("number", "text", None, "unique"), ("customer_id", "ref:users", "buyer", ""), ("customer_email", "text", "buyer_email", ""),
     ("status", "text", None, ""), ("currency", "text", None, ""), ("storefront_id", "req:storefronts", None, ""),
     ("region", "text", None, ""), ("subtotal_minor", "int", None, ""), ("discount_minor", "int", None, ""),
     ("tax_minor", "int", None, ""), ("total_minor", "int", None, ""), ("tax_display", "text", None, ""),
-    ("buyer_country", "text", None, ""), ("idempotency_key", "text", None, "unique"), ("terms_version", "text", None, ""),
-    ("snapshot_digest", "text", None, ""), ("status_version", "int", None, ""), ("paid_at", "time", None, ""),
+    ("customer_country", "text", "buyer_country", ""), ("idempotency_key", "text", None, "unique"), ("terms_version", "text", None, ""),
+    ("snapshot_digest", "text", None, ""), ("version", "ver", "status_version", ""), ("paid_at", "time", None, ""),
     ("cancelled_at", "time", None, ""), ("cancel_reason", "text", None, ""), ("referral", "json", None, ""),
-], indexes=[("buyer_id", "status")])
+], indexes=[("customer_id", "status")], note="order.schema.json; buyer -> customer_id, status_version -> version; lines[] live in order_lines")
 
-table("order_items", "order_items", [
+table("order_lines", "order_items", [
     ("order_id", "own:orders", None, ""), ("seller_id", "req:sellers", None, ""), ("product_id", "req:entries", None, ""),
-    ("offer_id", "req:offers", None, ""), ("license_type", "text", None, ""), ("title_snapshot", "text", None, ""),
+    ("offer_id", "req:offers", None, ""), ("license_type", "text", None, ""), ("title", "text", "title_snapshot", ""),
     ("product_slug", "text", None, ""), ("license_title", "text", None, ""), ("unit_price_minor", "int", None, ""),
-    ("unit_discount_minor", "int", None, ""), ("qty", "int", None, ""), ("line_minor", "int", None, ""),
+    ("unit_discount_minor", "int", None, ""), ("quantity", "int", "qty", ""), ("total_minor", "int", "line_minor", ""),
     ("tax_category", "text", None, ""), ("tax_rate_bp", "int", None, ""), ("tax_mode", "text", None, ""),
     ("tax_code", "text", None, ""), ("tax_minor", "int", None, ""), ("sale_model", "text", None, ""),
     ("support_months", "int", None, ""), ("license_terms_version", "text", None, ""), ("currency", "text", None, ""),
     ("commission_minor", "int", None, ""), ("agent_info", "json", None, ""), ("freeze_id", "text", None, ""),
-], uniques=[("order_id", "offer_id")], indexes=[("seller_id",)])
+], uniques=[("order_id", "offer_id")], indexes=[("seller_id",)], note="order.lines[] (order.schema.json Line): title_snapshot -> title, qty -> quantity, line_minor -> total_minor")
 
 table("payments", "payments", [
     ("order_id", "req:orders", None, ""), ("seller_id", "req:sellers", None, ""), ("provider", "text", None, ""),
     ("method", "text", None, ""), ("provider_payment_id", "text", None, ""), ("status", "text", None, ""),
     ("amount_minor", "int", None, ""), ("currency", "text", None, ""), ("idempotency_key", "text", None, "unique"),
-    ("confirmation_url", "text", None, ""), ("status_version", "int", None, ""), ("next_reconcile_at", "int", None, ""),
+    ("confirmation_url", "text", None, ""), ("version", "ver", "status_version", ""), ("next_reconcile_at", "int", None, ""),
     ("raw", "json", None, ""), ("attempt", "int", None, ""), ("legal_entity", "text", None, ""),
 ], uniques=[("order_id", "attempt")], indexes=[("status", "next_reconcile_at"), ("seller_id",)],
    partial=[("payments_provider_id_unique", "provider, provider_payment_id", "provider_payment_id != ''"),
@@ -181,10 +183,10 @@ table("payment_events", "payment_events", [
 table("refunds", "refunds", [
     ("payment_id", "req:payments", None, ""), ("order_id", "req:orders", None, ""), ("seller_id", "req:sellers", None, ""),
     ("amount_minor", "int", None, ""), ("currency", "text", None, ""), ("provider", "text", None, ""),
-    ("reason_code", "text", None, ""), ("note", "text", None, ""), ("idempotency_key", "text", None, "unique"),
+    ("reason", "text", "reason_code", ""), ("note", "text", None, ""), ("idempotency_key", "text", None, "unique"),
     ("provider_refund_id", "text", None, ""), ("status", "text", None, ""), ("requested_by", "text", None, ""),
-    ("attempts", "int", None, ""), ("last_error", "text", None, ""),
-], indexes=[("order_id",), ("status",), ("seller_id",)],
+    ("attempts", "int", None, ""), ("last_error", "text", None, ""), ("version", "ver", "-", ""),
+], indexes=[("order_id",), ("status",), ("seller_id",)], note="refund.schema.json; reason_code -> reason",
    partial=[("refunds_provider_id_unique", "provider, provider_refund_id", "provider_refund_id != ''"),
             ("refunds_one_live_unique", "payment_id", "status != 'failed'")])
 
@@ -201,11 +203,12 @@ table("tax_documents", "tax_documents", [
             ("tax_documents_refund_kind_unique", "refund_id, kind", "refund_id IS NOT NULL")])
 
 table("entitlements", "entitlements", [
-    ("user_id", "req:users", None, ""), ("seller_id", "req:sellers", None, ""), ("order_item_id", "req:order_items", None, "unique"),
-    ("product_id", "req:entries", None, ""), ("license_type", "text", None, ""), ("purchase_code", "text", None, "unique"),
+    ("customer_id", "req:users", "user", ""), ("seller_id", "req:sellers", None, ""), ("order_id", "ref:orders", "-", ""),
+    ("order_line_id", "req:order_lines", "order_item", "unique"), ("product_id", "req:entries", None, ""),
+    ("offer_id", "ref:offers", "-", ""), ("license_type", "text", None, ""), ("code", "text", "purchase_code", "unique"),
     ("status", "text", None, ""), ("support_months_snapshot", "int", None, ""), ("support_until", "time", None, ""),
-    ("granted_at", "time", None, ""),
-], indexes=[("user_id",), ("seller_id",)])
+    ("granted_at", "time", None, ""), ("version", "ver", "-", ""),
+], indexes=[("customer_id",), ("seller_id",)], note="entitlement.schema.json; user -> customer_id, order_item -> order_line_id, purchase_code -> code; order_id/offer_id filled from the line")
 
 table("downloads", "downloads", [
     ("entitlement_id", "own:entitlements", None, ""), ("release_id", "req:product_releases", None, ""),

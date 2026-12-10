@@ -15,6 +15,7 @@ import (
 	"github.com/fastygo/market/internal/boot"
 	"github.com/fastygo/market/internal/codexmap"
 	"go.laravel.com/db"
+	"go.laravel.com/str"
 
 	"github.com/fastygo/market/services"
 )
@@ -50,7 +51,26 @@ func Database(ctx context.Context) error {
 			return err
 		}
 	}
-	return seedTaxonomies(ctx)
+	if err := seedTaxonomies(ctx); err != nil {
+		return err
+	}
+	return seedStorefront(ctx)
+}
+
+// seedStorefront adds the default storefront (the PocketBase seed values with the StorEEE brand,
+// ADR-0020) when the table is empty; pb:import replaces it with the imported rows.
+func seedStorefront(ctx context.Context) error {
+	has, err := db.Table("storefronts").Exists(ctx)
+	if err != nil || has {
+		return err
+	}
+	stamp := codexmap.Now()
+	return db.Table("storefronts").Insert(ctx, db.Values{"id": str.ULID(), "code": "default",
+		"hosts": "[]", "commerce_mode": "single_store", "region": "ru", "countries": `["RU"]`, "currency": "RUB",
+		"default_locale": "en", "locales": `["en"]`, "tax_display": "inclusive", "modules": "{}",
+		"enabled_providers": "{}", "order_number_prefix": "M",
+		"brand":      `{"name":"StorEEE Market","short_name":"StorEEE","tagline":"Easy to find, Easy to learn, Easy to Sell","skin":"storeee"}`,
+		"created_at": stamp, "updated_at": stamp})
 }
 
 // seedTaxonomies adds the category taxonomy (products) when it is missing.

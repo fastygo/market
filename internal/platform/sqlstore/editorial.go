@@ -523,8 +523,8 @@ func (e *Editorial) AddReview(ctx context.Context, r editorial.Review) error {
 	if r.Rating < 1 || r.Rating > 5 || len(r.Body) > 5000 {
 		return editorial.ErrInvalid
 	}
-	n, err := db.SelectOne[int](ctx, `SELECT COUNT(*) FROM order_items i JOIN orders o ON o.id = i.order_id
-		WHERE i.product_id = ? AND o.buyer_id = ? AND o.status IN ('paid', 'fulfilled')`, r.ProductID, r.UserID)
+	n, err := db.SelectOne[int](ctx, `SELECT COUNT(*) FROM order_lines i JOIN orders o ON o.id = i.order_id
+		WHERE i.product_id = ? AND o.customer_id = ? AND o.status IN ('paid', 'fulfilled')`, r.ProductID, r.UserID)
 	if err != nil {
 		return err
 	}

@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+
+	"github.com/fastygo/market/internal/platform/sqlstore"
 	_ "modernc.org/sqlite" // the PocketBase file is read with database/sql
 
 	"github.com/fastygo/market/internal/codexmap"
@@ -120,6 +122,10 @@ func Run(ctx context.Context, opt Options) (Report, error) {
 		if err := im.admins(ctx); err != nil {
 			return err
 		}
+		// the seeded default storefront gives way to the imported ones (no orders exist yet)
+		if _, err := db.Exec(ctx, `DELETE FROM storefronts`); err != nil {
+			return err
+		}
 		for _, t := range Tables {
 			var err error
 			switch {
@@ -141,9 +147,13 @@ func Run(ctx context.Context, opt Options) (Report, error) {
 			if err != nil {
 				return fmt.Errorf("pbimport: %s: %w", t.Name, err)
 			}
-			fmt.Fprintf(opt.Log, "%-20s %6d rows (%d skipped)\n", t.Name, im.report.Rows[t.Name], im.report.Skipped[t.Name])
+			if t.Name != "media" {
+				fmt.Fprintf(opt.Log, "%-20s %6d rows (%d skipped)\n", t.Name, im.report.Rows[t.Name], im.report.Skipped[t.Name])
+			}
 		}
-		return nil
+		fmt.Fprintf(opt.Log, "%-20s %6d rows\n", "media", im.report.Files)
+		// sellers and offers are also Codex entries of kind seller / offer (codex commerce manifest)
+		return sqlstore.SyncKinds(ctx)
 	})
 	return im.report, err
 }

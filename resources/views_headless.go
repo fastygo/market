@@ -4,9 +4,8 @@ package resources
 
 import "embed"
 
-// views are the public views without the panel's admin/ folder (the headless build tag). The
-// folders are listed one by one: crm and kanban (views/app) are never headless, and a headless
-// export (scripts/export-preset.sh, HEADLESS=1) deletes admin/ and keeps views.go instead.
+// views are the views without the panel's admin/ folder (the headless build tag): the market's
+// public pages are templ (internal/web), so only the document shell, errors and forms stay.
 //
-//go:embed views/*.html views/blog views/content views/corporate views/errors views/form views/shop
+//go:embed views/*.html views/errors views/form
 var views embed.FS

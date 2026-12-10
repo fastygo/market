@@ -138,6 +138,10 @@ func Storefront(ctx context.Context, s *services.Services) (*web.Handler, error)
 			}
 		}
 	}
+	// sellers and offers created in the panel get their Codex entries row (kind seller / offer)
+	if err := sqlstore.SyncKinds(ctx); err != nil {
+		slog.Warn("sync commerce kinds", "err", err)
+	}
 	// WebP cover variants of every product (derived once; the panel derives new ones on save later)
 	if srcs, err := repo.CoverSources(ctx); err != nil {
 		slog.Warn("cover webp list", "err", err)
