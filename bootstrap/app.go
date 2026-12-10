@@ -33,6 +33,7 @@ import (
 	"github.com/fastygo/market/internal/media"
 	"github.com/fastygo/market/internal/ordering"
 	"github.com/fastygo/market/internal/pbimport"
+	_ "github.com/fastygo/market/internal/platform/sqlitefold" // Unicode LOWER/UPPER on SQLite
 	"github.com/fastygo/market/internal/platform/sqlstore"
 	"github.com/fastygo/market/internal/ui8kit/blocks"
 	"github.com/fastygo/market/internal/version"

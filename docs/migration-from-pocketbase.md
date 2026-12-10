@@ -39,7 +39,8 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
    The BuildY managed API of the starter (`internal/managed`, `BUILDY_MANAGED=1`) serves the Codex
    entries, terms, comments, menus, settings, media and the orders at `/api/v1` and `/mcp`
    (the order routes are in `ui8kit/contract` `api/openapi.json`, scope `orders:read`).
-   Remaining: Unicode search on SQLite, entries rows on panel save, the UI8Kit template pass.
+   Cyrillic search is case-insensitive on SQLite (`internal/platform/sqlitefold`).
+   Remaining: entries rows on panel save, the UI8Kit template pass.
 3. **Cut-over.** A production import
    rehearsal on a copy of `pb_data`, then delete `cmd/market`, `internal/platform/pb`,
    `internal/migrations`, the PocketBase dependency, and rename `cmd/market-lgo` to `market`.
@@ -193,9 +194,10 @@ optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/medi
 
 ## Deviations from the schemas
 
-- Catalog search uses portable `LOWER(...) LIKE` instead of the PocketBase FTS5 index; SQLite's
-  `LOWER` folds ASCII only, so Cyrillic search is case-sensitive on SQLite until a search index
-  (Laravel search driver) lands.
+- Catalog search uses portable `LOWER(...) LIKE` instead of the PocketBase FTS5 index (substring
+  match, no ranking or stemming). On SQLite `internal/platform/sqlitefold` replaces the built-in
+  ASCII-only `LOWER`/`UPPER` with Unicode case folding (Go `strings.ToLower`), so Cyrillic search is
+  case-insensitive on both databases (`TestSearchCyrillicCaseInsensitive`).
 - `sellers`/`offers` keep typed columns (the manifest fields) next to their `entries` row instead of
   `entries.metadata`, so the catalog can sort and filter by price in SQL on both databases. The
   offer price is `offers.price` (money, integer minor units), was `price_minor`.

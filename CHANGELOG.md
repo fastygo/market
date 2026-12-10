@@ -32,6 +32,8 @@
   settings, media, dictionary, manifest) and the orders (`GET /api/v1/orders`, `/orders/{id}`,
   scope `orders:read`, listed in `ui8kit/contract` `api/openapi.json`), API tokens
   (`managed:token-*`), `/mcp` with the buildytech/mcp v0.1.0 tools; the smoke script checks it.
+- Case-insensitive Cyrillic (any Unicode) catalog search on SQLite: `internal/platform/sqlitefold`
+  overrides SQLite's ASCII-only `LOWER`/`UPPER` for the Laravel Go build.
 
 ### Removed
 - The committed `market` binary (now ignored).
