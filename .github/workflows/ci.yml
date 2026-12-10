@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two binaries during the PocketBase -> Laravel Go migration (ADR-0040): cmd/market (PocketBase,
+# production until the cut-over) and cmd/market-lgo (Laravel Go). Both must stay green.
+jobs:
+  verify:
+    name: gofmt, vet, test, build (both binaries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: gofmt (own packages; internal/ui8kit is generated)
+        run: |
+          bad="$(gofmt -l $(go list -f '{{.Dir}}' ./... | grep -v /internal/ui8kit) | grep -v '_templ.go' || true)"
+          [ -z "$bad" ] || { echo "::error::gofmt needed: $bad"; exit 1; }
+      - run: go vet ./...
+      - run: go test -count=1 -timeout 25m ./...
+      - run: go build -o market ./cmd/market
+      - run: go build -o market-lgo ./cmd/market-lgo
+      - run: go mod tidy -diff
+
+  hygiene:
+    name: repo gates (scripts/verify.sh checks without the race run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      # scripts/editor.sh --check rebuilds the EditorY island (ADR-0031) and compares the hashes
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: secrets, PII, Cyrillic, UI8Kit raw tags and literals, gofmt, EditorY assets
+        run: |
+          # verify.sh also runs go vet and go test -race; the verify job covers those, so cut them.
+          sed -e 's/^\(\s*\)go vet .*/\1:/' -e 's/^\(\s*\)go test -race.*/\1:/' scripts/verify.sh > scripts/verify-ci.sh
+          bash scripts/verify-ci.sh
+
+  smoke:
+    name: Laravel Go smoke (${{ matrix.mode }}, SQLite, pb:import)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [full, headless]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: A PocketBase market with demo data (the import source)
+        env:
+          MARKET_DEV: "1"
+          MARKET_DEMO: "1"
+          MARKET_DEMO_PASSWORD: demo-password-1
+        run: |
+          go build -o market ./cmd/market
+          ./market migrate up --dir "$RUNNER_TEMP/pb_data"
+          ./market demo seed --dir "$RUNNER_TEMP/pb_data"
+          ./market superuser upsert admin@example.com a-long-password-1 --dir "$RUNNER_TEMP/pb_data"
+      - name: Build
+        run: go build ${{ matrix.mode == 'headless' && '-tags headless' || '' }} -o market-lgo ./cmd/market-lgo
+      - name: Fresh database
+        env:
+          HEADLESS: ${{ matrix.mode == 'headless' && '1' || '' }}
+          SMOKE_PORT: "18093"
+        run: scripts/smoke-lgo.sh ./market-lgo
+      - name: Imported PocketBase data
+        env:
+          HEADLESS: ${{ matrix.mode == 'headless' && '1' || '' }}
+          SMOKE_PORT: "18094"
+        run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
+
+  postgres:
+    name: PostgreSQL smoke (pb:import)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: market
+          POSTGRES_PASSWORD: market
+          POSTGRES_DB: market
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U market" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: A PocketBase market with demo data
+        env:
+          MARKET_DEV: "1"
+          MARKET_DEMO: "1"
+          MARKET_DEMO_PASSWORD: demo-password-1
+        run: |
+          go build -o market ./cmd/market
+          ./market migrate up --dir "$RUNNER_TEMP/pb_data"
+          ./market demo seed --dir "$RUNNER_TEMP/pb_data"
+      - run: go build -o market-lgo ./cmd/market-lgo
+      - name: Smoke on PostgreSQL
+        env:
+          DB_CONNECTION: postgres
+          DATABASE_URL: postgres://market:market@127.0.0.1:5432/market?sslmode=disable
+        run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
+
+  windows:
+    name: Windows build + smoke (market-lgo)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - run: go build -o market.exe ./cmd/market
+      - run: go build -o market-lgo.exe ./cmd/market-lgo
+      - name: Smoke
+        shell: bash
+        run: |
+          export APP_ENV=local APP_DATA_DIR="$RUNNER_TEMP/lgo-data" APP_KEY="base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          export ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
+          ./market-lgo.exe migrate -n && ./market-lgo.exe db:seed -n
+          ./market-lgo.exe serve --host 127.0.0.1 --port 18700 > "$RUNNER_TEMP/lgo.log" 2>&1 &
+          pid=$!
+          # The first start on Windows is slow (Defender scans the new binary): wait up to 120 s.
+          for _ in $(seq 1 240); do curl -fsS http://127.0.0.1:18700/healthz >/dev/null 2>&1 && break; sleep 0.5; done
+          code() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:18700$1"; }
+          fail=0
+          for want in "200 /healthz" "200 /" "200 /catalog" "200 /sitemap.xml" "302 /admin" "200 /admin/login" "404 /products/missing"; do
+            got="$(code "${want#* }")"
+            if [[ "$got" == "${want%% *}" ]]; then echo "ok   $want"; else echo "FAIL $want -> $got"; fail=1; fi
+          done
+          kill "$pid" 2>/dev/null || true
+          if [[ "$fail" != 0 ]]; then tail -n 60 "$RUNNER_TEMP/lgo.log"; exit 1; fi

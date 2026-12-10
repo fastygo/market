@@ -10,6 +10,20 @@ code); GoDudY is one of its sellers.
 - Stack: PocketBase (Go extend mode) + templ SSR on UI8Kit. One Go binary at
   runtime; Node is build-time tooling only.
 
+> **Moving to Laravel Go (ADR-0040).** `cmd/market-lgo` is the Laravel Go build (Codex v0.4
+> entries, SQLite or PostgreSQL, the starter admin panel at `/admin`) and grows next to the
+> PocketBase `cmd/market`, which stays the production binary until the cut-over. Plan, inventory,
+> mapping and what works today: [docs/migration-from-pocketbase.md](docs/migration-from-pocketbase.md).
+>
+> ```bash
+> go build -o market-lgo ./cmd/market-lgo
+> export APP_ENV=local APP_DATA_DIR=./lgo-data ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
+> ./market-lgo migrate && ./market-lgo db:seed
+> ./market-lgo pb:import ./pb_data            # optional: an existing PocketBase market
+> ./market-lgo serve                          # storefront /, panel /admin
+> scripts/smoke-lgo.sh ./market-lgo ./pb_data # the CI smoke test
+> ```
+
 Design docs: [.project](.project/README.md). New to the repo: [HANDOFF.md](HANDOFF.md).
 Local gate: `scripts/verify.sh`.
 No secrets or real legal or personal data in this repo (ADR-0016).
