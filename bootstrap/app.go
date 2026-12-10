@@ -28,12 +28,14 @@ import (
 	"github.com/fastygo/market/database/seeders"
 	"github.com/fastygo/market/internal/admin"
 	"github.com/fastygo/market/internal/i18n"
+	"github.com/fastygo/market/internal/managed"
 	"github.com/fastygo/market/internal/marketapp"
 	"github.com/fastygo/market/internal/media"
 	"github.com/fastygo/market/internal/ordering"
 	"github.com/fastygo/market/internal/pbimport"
 	"github.com/fastygo/market/internal/platform/sqlstore"
 	"github.com/fastygo/market/internal/ui8kit/blocks"
+	"github.com/fastygo/market/internal/version"
 	"github.com/fastygo/market/internal/viewfuncs"
 	"github.com/fastygo/market/internal/web"
 	"github.com/fastygo/market/models"
@@ -45,7 +47,7 @@ import (
 // Options are the application's options.
 func Options() laravel.Options {
 	return laravel.Options{
-		Routes: laravel.Routes{Health: "/healthz"},
+		Routes: laravel.Routes{Health: "/healthz", APIPrefix: managed.Prefix},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.AdminUser]{})
 		},
@@ -104,6 +106,18 @@ func register(app *laravel.Registrar) error {
 		return err
 	}
 	app.Ticks(com.Ticks()...)
+	// the BuildY managed API (/api/v1, /mcp) when BUILDY_MANAGED=1: Codex entries, terms,
+	// comments and the orders, read only (internal/managed)
+	if managed.Enabled(app.Env()) {
+		managed.Register(app, managed.Site{Title: "Market", Locale: s.ContentLocale, Version: version.Version,
+			Name: func(ctx context.Context) string {
+				sf, err := repo.Storefront(ctx, s.Storefront)
+				if err != nil {
+					return ""
+				}
+				return sf.BrandName
+			}})
+	}
 	store := &storefront{s: s, com: com}
 	// The storefront keeps its own CSRF, sessions and headers (ADR-0027, ADR-0032), so it lives
 	// outside the web stack; ServeMux precedence leaves /admin, /media/{file}, /vendor and

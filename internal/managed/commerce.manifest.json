@@ -1,0 +1,227 @@
+{
+  "name": "commerce",
+  "version": "1",
+  "resources": [
+    {
+      "record": {
+        "id": "product",
+        "label": "Products",
+        "schema_version": "1",
+        "owner_module": "commerce",
+        "scope": "tenant",
+        "visibility": "public",
+        "fields": [
+          {
+            "id": "product_type",
+            "label": "Product type",
+            "type": "string",
+            "required": true,
+            "indexed": true
+          },
+          {
+            "id": "seller_id",
+            "label": "Seller (entry id)",
+            "type": "string",
+            "required": true
+          },
+          {
+            "id": "demo_url",
+            "label": "Demo URL",
+            "type": "string",
+            "rules": [
+              {
+                "name": "fastygo.codex/uri"
+              }
+            ]
+          },
+          {
+            "id": "price_from",
+            "label": "Price is a starting price",
+            "type": "boolean"
+          },
+          {
+            "id": "price_note",
+            "label": "Price note",
+            "type": "text"
+          },
+          {
+            "id": "affiliate_enabled",
+            "label": "Affiliate program",
+            "type": "boolean"
+          },
+          {
+            "id": "attributes",
+            "label": "Attributes",
+            "type": "json"
+          },
+          {
+            "id": "rating_avg",
+            "label": "Average rating",
+            "type": "number"
+          },
+          {
+            "id": "rating_count",
+            "label": "Ratings",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/integer"
+              }
+            ]
+          },
+          {
+            "id": "sales_count",
+            "label": "Sales",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/integer"
+              }
+            ]
+          }
+        ]
+      },
+      "taxonomies": [
+        "product_category"
+      ]
+    },
+    {
+      "record": {
+        "id": "offer",
+        "label": "Offers",
+        "schema_version": "1",
+        "owner_module": "commerce",
+        "scope": "tenant",
+        "visibility": "public",
+        "fields": [
+          {
+            "id": "product_id",
+            "label": "Product (entry id)",
+            "type": "string",
+            "required": true
+          },
+          {
+            "id": "license_type",
+            "label": "Licence type",
+            "type": "string",
+            "required": true
+          },
+          {
+            "id": "price",
+            "label": "Price",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/money"
+              }
+            ]
+          },
+          {
+            "id": "regular_price",
+            "label": "Regular price",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/money"
+              }
+            ]
+          },
+          {
+            "id": "currency",
+            "label": "Currency",
+            "type": "string",
+            "required": true
+          },
+          {
+            "id": "tax_category",
+            "label": "Tax category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "id": "support_months",
+            "label": "Support months",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/integer"
+              }
+            ]
+          },
+          {
+            "id": "stock",
+            "label": "Stock (absent = unlimited)",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/integer"
+              }
+            ]
+          },
+          {
+            "id": "sku",
+            "label": "SKU",
+            "type": "string"
+          },
+          {
+            "id": "active",
+            "label": "On sale",
+            "type": "boolean"
+          }
+        ]
+      }
+    },
+    {
+      "record": {
+        "id": "seller",
+        "label": "Sellers",
+        "schema_version": "1",
+        "owner_module": "commerce",
+        "scope": "tenant",
+        "visibility": "public",
+        "fields": [
+          {
+            "id": "headline",
+            "label": "Headline",
+            "type": "text"
+          },
+          {
+            "id": "website",
+            "label": "Website",
+            "type": "string",
+            "rules": [
+              {
+                "name": "fastygo.codex/uri"
+              }
+            ]
+          },
+          {
+            "id": "is_operator",
+            "label": "Operator of the store",
+            "type": "boolean"
+          },
+          {
+            "id": "commission_bps",
+            "label": "Commission (basis points)",
+            "type": "number",
+            "rules": [
+              {
+                "name": "fastygo.codex/integer"
+              }
+            ]
+          },
+          {
+            "id": "legal_ids",
+            "label": "Legal ids",
+            "type": "json"
+          },
+          {
+            "id": "tax_profile",
+            "label": "Tax profile",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ]
+}

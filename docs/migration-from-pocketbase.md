@@ -36,9 +36,10 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
    freeze and download tests run on SQLite and PostgreSQL (`internal/platform/sqlstore/*_test.go`).
    `cmd/market-lgo` links no PocketBase package. The operator CLI is Laravel commands
    (`commands/market.go`, checked by the smoke script) and every PocketBase cron job is a tick.
-   Remaining: the order routes in `ui8kit/contract` `openapi.json` (managed/v1) and the
-   managed API/MCP of the starter mapped onto entries, Unicode search on SQLite, entries rows on
-   panel save, the UI8Kit template pass.
+   The BuildY managed API of the starter (`internal/managed`, `BUILDY_MANAGED=1`) serves the Codex
+   entries, terms, comments, menus, settings, media and the orders at `/api/v1` and `/mcp`
+   (the order routes are in `ui8kit/contract` `api/openapi.json`, scope `orders:read`).
+   Remaining: Unicode search on SQLite, entries rows on panel save, the UI8Kit template pass.
 3. **Cut-over.** A production import
    rehearsal on a copy of `pb_data`, then delete `cmd/market`, `internal/platform/pb`,
    `internal/migrations`, the PocketBase dependency, and rename `cmd/market-lgo` to `market`.
@@ -123,6 +124,17 @@ seller, partner, studio and editor screens (served by the same `internal/web` ha
 PocketBase); `/admin`, `/media/{file}` and `/healthz` are Laravel routes. PocketBase's `/_/` and
 `/api/collections/...` are gone: the record API was locked for clients already (ADR-0011).
 
+With `BUILDY_MANAGED=1` the binary also serves the BuildY managed API (`internal/managed`, ported
+from `fastygo/laravel-starter`): `GET /api/v1/manifest|openapi.json|dictionary|entries|terms|
+taxonomies|comments|menus|settings|media` (Codex v0.4 records straight from the market's tables:
+products, offers and sellers carry the codex commerce manifest fields in `metadata`, a seller's
+`legal_ids` / `tax_profile` only for a token with `entries:read`, marked private), `GET
+/api/v1/orders` and `/api/v1/orders/{id}` (contract `order.schema.json` with the lines, scope
+`orders:read`), the token routes, and `/mcp` (buildytech/mcp v0.1.0 tools). Tokens:
+`managed:token-create --name <n> --scopes <list>`, `managed:token-list`, `managed:token-revoke <id>`.
+The smoke script checks every route and can dump the answers (`SMOKE_DUMP`); they validate against
+the contract schemas.
+
 ### CLI
 
 | PocketBase (`market ...`) | Laravel Go (`market-lgo ...`) |
@@ -203,5 +215,10 @@ optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/medi
   PocketBase seeded in a migration (pb:import replaces them).
 - Per-statement database timers of the metrics endpoint exist only for the PocketBase pools; the
   Laravel Go binary exports the write transaction stats.
+- The managed API is read only: the contract's write routes answer 405 `read_only` (MCP: a
+  `read_only` tool error), because content goes through the market's moderation and money rules
+  in the panel and the cabinets. It mounts on SQLite too (the starter needs PostgreSQL: there the
+  API adapts other tables, here the tables are the contract's). No content revisions
+  (`list_revisions` is empty) and no graph (`get_graph` answers `not_implemented`).
 - New sellers/offers created in the panel get their `entries` row at the next storefront start
   (`SyncKinds`), not on save, until the panel save hooks of phase 2.

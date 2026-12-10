@@ -27,6 +27,11 @@
 - Laravel Go operator commands: `role:grant`, `seller:vat`, `seller:add-member`, `item:sale`,
   `user:add`, `user:password`, `i18n:check`, `i18n:import`, `demo:seed` (same arguments and guards
   as the PocketBase `market role grant` etc.); the `market:db-optimize` hourly tick.
+- BuildY managed API on the Laravel Go build (`internal/managed`, `BUILDY_MANAGED=1`): read-only
+  `/api/v1` (entries with the commerce manifest fields, terms, taxonomies, comments, menus,
+  settings, media, dictionary, manifest) and the orders (`GET /api/v1/orders`, `/orders/{id}`,
+  scope `orders:read`, listed in `ui8kit/contract` `api/openapi.json`), API tokens
+  (`managed:token-*`), `/mcp` with the buildytech/mcp v0.1.0 tools; the smoke script checks it.
 
 ### Removed
 - The committed `market` binary (now ignored).
