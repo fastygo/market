@@ -7,6 +7,7 @@ replace github.com/ui8kit/codegen/generated/templ => ./ui/kit
 require (
 	github.com/HugoSmits86/nativewebp v1.3.0
 	github.com/a-h/templ v0.3.1070
+	github.com/buildytech/mcp v0.1.0
 	github.com/fastygo/market-crm v0.1.3
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/pocketbase/dbx v1.12.0
@@ -26,7 +27,6 @@ require (
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
-	github.com/buildytech/mcp v0.1.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/disintegration/imaging v1.6.2 // indirect
