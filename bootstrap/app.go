@@ -107,6 +107,12 @@ func register(app *laravel.Registrar) error {
 		return err
 	}
 	app.Ticks(com.Ticks()...)
+	// sellers and offers saved in the panel get their Codex entries row at once (kind seller / offer)
+	admin.Revise = func(ctx context.Context, table string, ids []string, op string) {
+		if err := sqlstore.SyncKindsOnSave(ctx, table, ids, op); err != nil {
+			slog.Warn("sync kinds on save", "table", table, "err", err)
+		}
+	}
 	// the BuildY managed API (/api/v1, /mcp) when BUILDY_MANAGED=1: Codex entries, terms,
 	// comments and the orders, read only (internal/managed)
 	if managed.Enabled(app.Env()) {

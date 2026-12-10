@@ -40,7 +40,8 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
    entries, terms, comments, menus, settings, media and the orders at `/api/v1` and `/mcp`
    (the order routes are in `ui8kit/contract` `api/openapi.json`, scope `orders:read`).
    Cyrillic search is case-insensitive on SQLite (`internal/platform/sqlitefold`).
-   Remaining: entries rows on panel save, the UI8Kit template pass.
+   Panel saves of sellers and offers keep their entries rows in sync.
+   Remaining: the UI8Kit template pass.
 3. **Cut-over.** A production import
    rehearsal on a copy of `pb_data`, then delete `cmd/market`, `internal/platform/pb`,
    `internal/migrations`, the PocketBase dependency, and rename `cmd/market-lgo` to `market`.
@@ -222,5 +223,7 @@ optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/medi
   in the panel and the cabinets. It mounts on SQLite too (the starter needs PostgreSQL: there the
   API adapts other tables, here the tables are the contract's). No content revisions
   (`list_revisions` is empty) and no graph (`get_graph` answers `not_implemented`).
-- New sellers/offers created in the panel get their `entries` row at the next storefront start
-  (`SyncKinds`), not on save, until the panel save hooks of phase 2.
+- Sellers and offers saved in the panel get their `entries` row on save (`admin.Revise` ->
+  `sqlstore.SyncKindsOnSave`); a deleted one's row is dropped at the next sync (any later panel
+  save of a seller/offer, `pb:import` or the storefront start), since the hook runs before the
+  delete, which may still be refused.

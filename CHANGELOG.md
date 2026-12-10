@@ -34,6 +34,8 @@
   (`managed:token-*`), `/mcp` with the buildytech/mcp v0.1.0 tools; the smoke script checks it.
 - Case-insensitive Cyrillic (any Unicode) catalog search on SQLite: `internal/platform/sqlitefold`
   overrides SQLite's ASCII-only `LOWER`/`UPPER` for the Laravel Go build.
+- Sellers and offers saved in the Laravel Go panel get their Codex `entries` row (kind seller /
+  offer) on save; `SyncKinds` drops the rows of deleted ones.
 
 ### Removed
 - The committed `market` binary (now ignored).

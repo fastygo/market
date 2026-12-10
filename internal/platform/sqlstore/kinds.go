@@ -37,6 +37,10 @@ func SyncKinds(ctx context.Context) error {
 		WHERE kind = 'seller' AND EXISTS (SELECT 1 FROM sellers s WHERE s.id = entries.id)`, nil},
 		{`UPDATE entries SET status = (SELECT CASE WHEN o.active = 1 THEN 'published' ELSE 'draft' END FROM offers o WHERE o.id = entries.id)
 		WHERE kind = 'offer' AND EXISTS (SELECT 1 FROM offers o WHERE o.id = entries.id)`, nil},
+		// a seller or offer deleted in the panel leaves its entries row behind (the panel hook runs
+		// before the delete, which may still be refused); drop it here
+		{`DELETE FROM entries WHERE kind = 'seller' AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = entries.id)`, nil},
+		{`DELETE FROM entries WHERE kind = 'offer' AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.id = entries.id)`, nil},
 		{`UPDATE entitlements SET order_id = (SELECT l.order_id FROM order_lines l WHERE l.id = entitlements.order_line_id)
 		WHERE order_id IS NULL`, nil},
 		{`UPDATE entitlements SET offer_id = (SELECT l.offer_id FROM order_lines l WHERE l.id = entitlements.order_line_id)
@@ -48,4 +52,16 @@ func SyncKinds(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// SyncKindsOnSave is the panel's save hook (admin.Revise): a seller or offer created or changed
+// in /admin gets its entries row at once, not at the next start. Other tables are left alone.
+func SyncKindsOnSave(ctx context.Context, table string, _ []string, op string) error {
+	if table != "sellers" && table != "offers" {
+		return nil
+	}
+	if op == "delete" {
+		return nil // the row still exists; the next sync drops the orphan
+	}
+	return SyncKinds(ctx)
 }
