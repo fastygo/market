@@ -19,6 +19,11 @@
   an SMTP sender (`internal/mail/smtpmail`) and the `mail_events` journal without PocketBase;
   `SEED_DEMO=true` seeds the placeholder catalog; the PocketBase money tests run on SQLite and
   PostgreSQL; the smoke script buys an item with the fake gateway.
+- Laravel Go cabinets: roles and applications, seller items, media, releases (local or S3) and
+  moderation, team, finance, partner and payouts on `sqlstore`; the sales CRM vendored as
+  `internal/crm` (a `crm.Reader` per stack); metrics listener; placeholder pages in `db:seed`;
+  `cmd/market-lgo` no longer links PocketBase (`metrics/dbxmetrics` keeps the dbx hooks for
+  `cmd/market`).
 
 ### Removed
 - The committed `market` binary (now ignored).

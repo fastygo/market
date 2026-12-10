@@ -2,7 +2,7 @@ package screens
 
 import (
 	"github.com/a-h/templ"
-	crm "github.com/fastygo/market-crm"
+	"github.com/fastygo/market/internal/crm"
 
 	"github.com/fastygo/market/ui/design"
 )

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fastygo/market/internal/crm"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -176,6 +178,7 @@ func Storefront(ctx context.Context, s *services.Services, com *marketapp.Commer
 	if com != nil {
 		com.SetDict(dictUI)
 		wc = com.Web
+		com.ServeMetrics()
 		if sf, err := com.Orders.Store.Storefront(ctx, s.Storefront); err != nil {
 			slog.Warn("storefront for gateway check", "code", s.Storefront, "err", err)
 		} else {
@@ -184,6 +187,12 @@ func Storefront(ctx context.Context, s *services.Services, com *marketapp.Commer
 			}
 		}
 	}
-	return web.New(web.Handler{Catalog: repo, Storefronts: repo, StorefrontCode: s.Storefront, Dict: dictUI, Commerce: wc,
-		Log: slog.Default(), BaseURL: s.PublicURL, Covers: covers, Editorial: ed, Now: time.Now}), nil
+	h := web.New(web.Handler{Catalog: repo, Storefronts: repo, StorefrontCode: s.Storefront, Dict: dictUI, Commerce: wc,
+		Log: slog.Default(), BaseURL: s.PublicURL, Covers: covers, Editorial: ed, Now: time.Now})
+	if com != nil {
+		// sales CRM (ADR-0039, vendored market-crm) inside the storefront pipeline
+		sales := h.SalesConfig()
+		h.Extend(func(m *http.ServeMux) { crm.Mount(m, sqlstore.CRM{}, sales) })
+	}
+	return h, nil
 }

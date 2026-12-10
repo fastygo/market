@@ -11,11 +11,14 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"github.com/fastygo/market/internal/admin"
+	"github.com/fastygo/market/internal/platform/metrics"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	laravel "go.laravel.com"
@@ -51,6 +54,10 @@ type Commerce struct {
 	Users   *sqlstore.Users
 	Mailer  mail.Sender
 	Log     *slog.Logger
+	// Metrics are served on MetricsAddr (loopback only) when it is set.
+	Metrics     *metrics.Metrics
+	MetricsAddr string
+	metricsOnce sync.Once
 }
 
 // Options are what the host supplies.
@@ -158,7 +165,10 @@ func Build(o Options) (*Commerce, error) {
 		files = licensing.LocalFiles{Dir: cfg.FilesDir, Key: dlKey}
 	}
 	lic := &licensing.Service{Store: &sqlstore.Downloads{}, Signer: licensing.Signer{Key: dlKey}, Presigner: presigner, URLTTL: cfg.URLTTL}
+	rels := &sqlstore.Releases{}
+	items := &sqlstore.Authoring{MediaDir: admin.MediaDir(o.DataDir)}
 	cab := &web.Cabinet{Users: users, Magic: magic, Orders: &sqlstore.Account{}, Mailer: note, CSRFKey: cfg.SessionKey,
+		Items: items, Roles: &sqlstore.Cabinet{}, Releases: rels, Moderation: rels, SaleMode: items,
 		Secure: strings.HasPrefix(publicURL, "https://"), AllowedOrigin: origin(publicURL),
 		TermsVersion: env("MARKET_TERMS_VERSION", "1"), Method: env("MARKET_CHECKOUT_METHOD", "card"),
 		SignupsOpen: env("MARKET_SIGNUPS", "closed") == "open",
@@ -174,7 +184,11 @@ func Build(o Options) (*Commerce, error) {
 	cleanUploads(cab.UploadDir, log)
 	wc := &web.Commerce{Auth: bearer(users), Operator: operator(getenv("MARKET_OPERATOR_TOKEN")), Orders: svc, Licenses: lic,
 		FakePay: fakeGW, HashSalt: string(dlKey), Cabinet: cab, Files: files, ClientIP: ip.IP, AuthLimit: ratelimit.NewAuth()}
-	return &Commerce{Config: cfg, Web: wc, Orders: svc, Freezes: freezes, Notify: note, Users: users, Mailer: mailer, Log: log}, nil
+	// metrics (slo.md): write transaction stats; the endpoint is opt-in on a loopback listener
+	met := metrics.New()
+	sqlstore.TxStats = met.Tx
+	return &Commerce{Config: cfg, Web: wc, Orders: svc, Freezes: freezes, Notify: note, Users: users, Mailer: mailer, Log: log,
+		Metrics: met, MetricsAddr: getenv("MARKET_METRICS_ADDR")}, nil
 }
 
 // SetDict sets the email dictionary (the instance locale with the ui_messages overlay, read
@@ -348,4 +362,19 @@ func cleanUploads(dir string, log *slog.Logger) {
 			log.Info("removed stale release upload", "file", filepath.Base(f))
 		}
 	}
+}
+
+// ServeMetrics starts the loopback metrics and pprof listener once when MARKET_METRICS_ADDR is
+// set (the server process only; commands never call it).
+func (c *Commerce) ServeMetrics() {
+	if c.MetricsAddr == "" {
+		return
+	}
+	c.metricsOnce.Do(func() {
+		if _, err := c.Metrics.Listen(c.MetricsAddr); err != nil {
+			c.Log.Error("metrics listener", "addr", c.MetricsAddr, "err", err)
+			return
+		}
+		c.Log.Info("metrics and pprof on loopback", "addr", c.MetricsAddr)
+	})
 }

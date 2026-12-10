@@ -40,6 +40,7 @@ func (c *clock) Add(d time.Duration) {
 
 type rig struct {
 	ctx    context.Context
+	app    *sqlstore.TestApp
 	svc    *ordering.Service
 	gw     *fakegw.Gateway
 	clock  *clock
@@ -63,7 +64,7 @@ func newRig(t *testing.T) *rig {
 	if err := db.SelectOneInto(ctx, &off, `SELECT o.id FROM offers o JOIN entries e ON e.id = o.product_id WHERE e.slug = 'aurora-theme'`); err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{ctx: ctx, gw: fakegw.New([]byte("test-secret")), clock: &clock{t: time.Now().UTC()}, buyer: u.ID, offer: off}
+	r := &rig{ctx: ctx, app: sqlstore.NewTestApp(ctx), gw: fakegw.New([]byte("test-secret")), clock: &clock{t: time.Now().UTC()}, buyer: u.ID, offer: off}
 	r.svc = &ordering.Service{
 		Store: &sqlstore.Orders{}, Tax: ru.TaxPolicy{},
 		Gateways:         map[string]payments.Gateway{"fake": r.gw},

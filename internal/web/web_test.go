@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	crm "github.com/fastygo/market-crm"
+	"github.com/fastygo/market/internal/crm"
 
 	"github.com/fastygo/market/internal/catalog"
 	"github.com/fastygo/market/internal/i18n"

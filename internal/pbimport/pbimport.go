@@ -90,10 +90,14 @@ func Run(ctx context.Context, opt Options) (Report, error) {
 		return Report{}, err
 	}
 	defer src.Close()
-	for _, t := range []string{"users", "entries", "orders"} {
-		if has, err := db.Table(t).Exists(ctx); err != nil {
+	// the target must be empty; the placeholder pages of db:seed (updated_by 'seed') do not count,
+	// the import replaces them
+	for t, where := range map[string]string{"users": "1 = 1", "orders": "1 = 1", "entries": "NOT (kind = 'page' AND updated_by = 'seed')"} {
+		var n int
+		if err := db.SelectOneInto(ctx, &n, `SELECT COUNT(*) FROM `+t+` WHERE `+where); err != nil {
 			return Report{}, err
-		} else if has {
+		}
+		if n > 0 {
 			return Report{}, fmt.Errorf("pbimport: table %s already has rows; import into an empty database", t)
 		}
 	}
@@ -124,6 +128,10 @@ func Run(ctx context.Context, opt Options) (Report, error) {
 		}
 		// the seeded default storefront gives way to the imported ones (no orders exist yet)
 		if _, err := db.Exec(ctx, `DELETE FROM storefronts`); err != nil {
+			return err
+		}
+		// so do the seeded placeholder pages (db:seed, updated_by 'seed'): PocketBase has its own
+		if _, err := db.Exec(ctx, `DELETE FROM entries WHERE kind = 'page' AND updated_by = 'seed'`); err != nil {
 			return err
 		}
 		for _, t := range Tables {

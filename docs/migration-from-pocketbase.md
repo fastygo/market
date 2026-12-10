@@ -27,14 +27,17 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
    order creation, YooKassa and the fake gateway, webhooks with `payment_events` idempotency, the
    inbox/outbox workers, licenses/entitlements and `/dl`, refunds, receipts (`tax_documents`), the
    price freeze, mail through SMTP/Unisender/Resend/files journaled in `mail_events`, the guest
-   checkout form and the buyer's order pages); the PocketBase money tests run on SQLite and
-   PostgreSQL (`internal/platform/sqlstore/money_test.go`). Remaining: port `internal/platform/pb` to `sqlstore` for payments (YooKassa + the fake
-   gateway), webhooks and `payment_events`, the outbox workers, licensing and downloads (`/dl`),
-   refunds and tax documents (receipts), price freezes, the cabinet (magic links, sessions, roles,
-   applications), the seller cabinet (items, media, releases upload and moderation, team, finance),
-   the partner cabinet and payouts, mail (sendmail/API adapters, `mail_events`), `market-crm`
-   (`internal/crmhost`), S3 files, metrics. Then the order routes in `ui8kit/contract`
-   `openapi.json` (managed/v1) and the managed API/MCP of the starter mapped onto entries.
+   checkout form and the buyer's order pages); the cabinets (magic links and sessions, roles and
+   applications, the seller cabinet with items, media in `$APP_DATA_DIR/media`, release upload to
+   local files or S3 with moderation, team and finance, the partner cabinet and payouts, the editor
+   queues); the sales CRM (`internal/crm`, vendored from market-crm with a `crm.Reader`:
+   `sqlstore.CRM` here, `crmhost.Reader` in `cmd/market`); metrics (write transaction stats,
+   `MARKET_METRICS_ADDR` loopback listener). The PocketBase money, cabinet, authoring, release,
+   freeze and download tests run on SQLite and PostgreSQL (`internal/platform/sqlstore/*_test.go`).
+   `cmd/market-lgo` links no PocketBase package. Remaining: the CLI commands and cron jobs as
+   Laravel commands, the order routes in `ui8kit/contract` `openapi.json` (managed/v1) and the
+   managed API/MCP of the starter mapped onto entries, Unicode search on SQLite, entries rows on
+   panel save, the UI8Kit template pass.
 3. **Cut-over.** CLI commands and cron jobs as Laravel commands and schedule, a production import
    rehearsal on a copy of `pb_data`, then delete `cmd/market`, `internal/platform/pb`,
    `internal/migrations`, the PocketBase dependency, and rename `cmd/market-lgo` to `market`.
@@ -183,5 +186,10 @@ optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/medi
 - Rows start at `version` 1 (PocketBase's `status_version` started at 0).
 - `SEED_DEMO=true` seeds the placeholder catalog with the items on sale (PocketBase seeded them
   freeze_only).
+- Media of items (covers, galleries) are files in `$APP_DATA_DIR/media` served at `/media/<file>`
+  (PocketBase served `/api/files/...`); `db:seed` adds the placeholder legal/info pages that
+  PocketBase seeded in a migration (pb:import replaces them).
+- Per-statement database timers of the metrics endpoint exist only for the PocketBase pools; the
+  Laravel Go binary exports the write transaction stats.
 - New sellers/offers created in the panel get their `entries` row at the next storefront start
   (`SyncKinds`), not on save, until the panel save hooks of phase 2.

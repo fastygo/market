@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	crm "github.com/fastygo/market-crm"
+	"github.com/fastygo/market/internal/crm"
 
 	"github.com/fastygo/market/internal/cabinet"
 	"github.com/fastygo/market/internal/web/screens"

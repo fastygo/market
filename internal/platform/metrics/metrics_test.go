@@ -14,6 +14,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"github.com/fastygo/market/internal/platform/metrics"
+	"github.com/fastygo/market/internal/platform/metrics/dbxmetrics"
 	"github.com/fastygo/market/internal/platform/pb"
 	"github.com/fastygo/market/internal/platform/pb/pbtest"
 )
@@ -35,7 +36,7 @@ func TestCheckLoopback(t *testing.T) {
 func TestDBAndTxMetrics(t *testing.T) {
 	app := pbtest.New(t)
 	m := metrics.New()
-	m.InstrumentDB(map[string]*dbx.DB{
+	dbxmetrics.InstrumentDB(m, map[string]*dbx.DB{
 		"concurrent":    app.ConcurrentDB().(*dbx.DB),
 		"nonconcurrent": app.NonconcurrentDB().(*dbx.DB),
 	})

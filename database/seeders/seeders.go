@@ -58,6 +58,9 @@ func Database(ctx context.Context) error {
 	if err := seedStorefront(ctx); err != nil {
 		return err
 	}
+	if err := sqlstore.SeedPages(ctx); err != nil {
+		return err
+	}
 	if s.SeedDemo {
 		// the PocketBase placeholder catalog (six products, offers, releases, the fake card provider)
 		return sqlstore.SeedCatalog(ctx)

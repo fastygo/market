@@ -13,7 +13,8 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 
-	crm "github.com/fastygo/market-crm"
+	"github.com/fastygo/market/internal/crm"
+	"github.com/fastygo/market/internal/crmhost"
 
 	"github.com/fastygo/market/internal/account"
 	"github.com/fastygo/market/internal/freeze"
@@ -91,7 +92,7 @@ func TestFreezeFlowRoutes(t *testing.T) {
 		Commerce: &web.Commerce{Cabinet: cab, Orders: &ordering.Service{Store: &pb.Orders{App: app}, Tax: ru.TaxPolicy{},
 			Gateways: map[string]payments.Gateway{"fake": fakegw.New([]byte("test-secret"))}, RequiredConsents: []string{"terms"}, Freezes: fz}}, Editorial: &pb.Editorial{App: app}})
 	sales := h.SalesConfig()
-	h.Extend(func(m *http.ServeMux) { crm.Mount(m, app, sales) })
+	h.Extend(func(m *http.ServeMux) { crm.Mount(m, crmhost.Reader{App: app}, sales) })
 	outer := http.NewServeMux()
 	for _, p := range append(web.AllPatterns(), sales.Patterns()...) {
 		outer.Handle(p, h)

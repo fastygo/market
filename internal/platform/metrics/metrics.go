@@ -19,7 +19,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pocketbase/dbx"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -135,7 +134,8 @@ func QueryCount(ctx context.Context) int {
 	return 0
 }
 
-func (m *Metrics) stmt(ctx context.Context, pool, kind string, d time.Duration, err error) {
+// Stmt records one statement of a pool ("query" or "exec") and counts it for the request.
+func (m *Metrics) Stmt(ctx context.Context, pool, kind string, d time.Duration, err error) {
 	m.dbDur.WithLabelValues(pool, kind).Observe(d.Seconds())
 	if err != nil && err != sql.ErrNoRows {
 		reason := "other"
@@ -153,35 +153,13 @@ func (m *Metrics) stmt(ctx context.Context, pool, kind string, d time.Duration, 
 	}
 }
 
-// InstrumentDB hooks the statement timers into PocketBase's two pools
-// ("concurrent" readers, "nonconcurrent" = the single writer connection)
-// and exports database/sql pool stats: for the writer pool,
-// go_sql_wait_duration_seconds_total is the time spent queueing for the
-// one write connection. Existing log funcs (dev mode) are kept.
-func (m *Metrics) InstrumentDB(pools map[string]*dbx.DB) {
-	for name, db := range pools {
-		if db == nil {
-			continue
-		}
-		name := name
-		prevQ, prevE := db.QueryLogFunc, db.ExecLogFunc
-		db.QueryLogFunc = func(ctx context.Context, t time.Duration, s string, rows *sql.Rows, err error) {
-			m.stmt(ctx, name, "query", t, err)
-			if prevQ != nil {
-				prevQ(ctx, t, s, rows, err)
-			}
-		}
-		db.ExecLogFunc = func(ctx context.Context, t time.Duration, s string, res sql.Result, err error) {
-			m.stmt(ctx, name, "exec", t, err)
-			if prevE != nil {
-				prevE(ctx, t, s, res, err)
-			}
-		}
-	}
+// RegisterDBStats exports the database/sql pool stats of named pools once (the PocketBase pools
+// of cmd/market: dbxmetrics.InstrumentDB).
+func (m *Metrics) RegisterDBStats(pools map[string]*sql.DB) {
 	m.dbOnce.Do(func() {
 		for name, db := range pools {
 			if db != nil {
-				m.Registry.MustRegister(collectors.NewDBStatsCollector(db.DB(), name))
+				m.Registry.MustRegister(collectors.NewDBStatsCollector(db, name))
 			}
 		}
 	})

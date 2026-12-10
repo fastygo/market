@@ -151,8 +151,9 @@ func (r *rec) Load(m map[string]any) {
 
 // scanMaps runs a query and returns every row as column -> value.
 func scanMaps(ctx context.Context, q string, p P) ([]map[string]any, error) {
-	s, a := bind(q, p)
-	rows, err := db.From(ctx).QueryContext(ctx, s, a...)
+	conn := db.From(ctx)
+	s, a := rawBind(conn, q, p)
+	rows, err := conn.QueryContext(ctx, s, a...)
 	if err != nil {
 		return nil, err
 	}
@@ -478,7 +479,13 @@ func saveProduct(ctx context.Context, r *rec) error {
 		entry["featured_media_id"] = nullable(r.GetString("cover_media_id"))
 	}
 	if r.dirty["images_ids"] {
-		detail["gallery"] = r.GetString("images_ids")
+		switch v := r.f["images_ids"].(type) {
+		case string:
+			detail["gallery"] = v
+		default:
+			b, _ := json.Marshal(v)
+			detail["gallery"] = string(b)
+		}
 	}
 	if r.isNew {
 		if r.Id == "" {

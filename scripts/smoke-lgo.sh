@@ -56,6 +56,20 @@ if [ -z "$PB" ]; then
   if [ -n "$DL" ]; then echo "ok   download link on the return page"; check 302 "$DL"; else echo "FAIL no /dl link after payment"; fail=1; fi
   for i in $(seq 1 40); do ls "$DIR"/mail/*paid.eml >/dev/null 2>&1 && break; sleep 0.25; done
   if ls "$DIR"/mail/*paid.eml >/dev/null 2>&1; then echo "ok   purchase email (outbox tick)"; else echo "FAIL no purchase email"; fail=1; fi
+  # buyer cabinet: magic link by email -> session -> orders list
+  AC=$(curl -s -c "$DIR/cb" -b "$DIR/cb" $B/account)
+  CS=$(echo "$AC" | grep -o 'name="csrf" value="[^"]*' | head -1 | sed 's/.*value="//')
+  curl -s -c "$DIR/cb" -b "$DIR/cb" -o /dev/null -X POST $B/account/link -H "Origin: $B" \
+    --data-urlencode csrf=$CS --data-urlencode email=buyer@example.com
+  ML=""; for i in $(seq 1 40); do
+    ML=$(cat "$DIR"/mail/*.eml 2>/dev/null | tr -d '=\r' | grep -o '/account/magic/[A-Za-z0-9._~%-]*' | tail -1); [ -n "$ML" ] && break; sleep 0.25
+  done
+  if [ -n "$ML" ]; then
+    curl -s -c "$DIR/cb" -b "$DIR/cb" -o /dev/null "$B$ML"
+    if curl -s -b "$DIR/cb" $B/account/orders | grep -q 'M-'; then echo "ok   cabinet: magic link sign-in, orders listed"; else echo "FAIL cabinet orders"; fail=1; fi
+  else echo "FAIL no magic link email"; fail=1; fi
+  check 200 /pages/terms
+  check 303 /editor/sales
 fi
 if grep -qi 'panic' serve.log; then echo "FAIL: panic in serve.log"; fail=1; fi
 exit $fail

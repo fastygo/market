@@ -1,0 +1,34 @@
+package crm
+
+import "net/http"
+
+templ salesPage(c *Config, r *http.Request, v salesView) {
+	@c.UI.Page(r, c.t(r, "crm.sales.title"), []string{c.t(r, "crm.sales.meta")}, salesBody(c, r, v))
+}
+
+templ salesBody(c *Config, r *http.Request, v salesView) {
+	@c.UI.Actions([]Action{{Href: c.exportHref(v.Filter), Label: c.t(r, "crm.sales.export"), Icon: "download"}})
+	@c.UI.Tabs(c.t(r, "crm.sales.filters"), v.Tab, c.tabs(r, v.Filter))
+	if v.Item != nil {
+		@c.UI.Panel(v.Item.Title, c.t(r, "crm.sales.item_lead"), c.UI.Actions([]Action{{Href: c.Path + c.query(Filter{State: v.Filter.State, Consent: v.Filter.Consent}), Label: c.t(r, "crm.sales.all_items"), Icon: "arrow-left"}}))
+	} else {
+		@c.UI.Panel(c.t(r, "crm.sales.items"), c.t(r, "crm.sales.items_lead"), c.UI.Table(c.itemHead(r), c.itemRows(v), c.t(r, "crm.empty")))
+	}
+	@c.UI.Panel(c.t(r, "crm.sales.orders"), "", c.UI.Table(c.saleHead(r), c.saleRows(r, v.Sales), c.t(r, "crm.empty")))
+	if v.Item != nil {
+		@c.UI.Panel(c.t(r, "crm.sales.freezes"), "", c.UI.Table(c.freezeHead(r), c.freezeRows(r, v.Freezes, true), c.t(r, "crm.empty")))
+	}
+}
+
+templ customerPage(c *Config, r *http.Request, cu Customer) {
+	@c.UI.Page(r, cu.Email, c.customerMeta(r, cu), customerBody(c, r, cu))
+}
+
+templ customerBody(c *Config, r *http.Request, cu Customer) {
+	@c.UI.Actions([]Action{{Href: c.Path, Label: c.t(r, "crm.sales.back"), Icon: "arrow-left"}, {Href: c.mailto(r, cu.Email), Label: c.t(r, "crm.customer.write"), Icon: "mail"}})
+	@c.UI.Copy(c.t(r, "crm.customer.email"), c.t(r, "crm.customer.email"), cu.Email, c.t(r, "crm.customer.copy"))
+	@c.UI.Panel(c.t(r, "crm.customer.purchases"), "", c.UI.Table(c.saleHead(r), c.saleRows(r, cu.Sales), c.t(r, "crm.empty")))
+	@c.UI.Panel(c.t(r, "crm.sales.freezes"), "", c.UI.Table(c.freezeHead(r), c.freezeRows(r, cu.Freezes, false), c.t(r, "crm.empty")))
+	@c.UI.Panel(c.t(r, "crm.customer.mails"), "", c.UI.Table(c.mailHead(r), c.mailRows(r, cu.Mails), c.t(r, "crm.empty")))
+	@c.UI.Panel(c.t(r, "crm.customer.timeline"), "", c.UI.Table([]string{c.t(r, "crm.col.when"), c.t(r, "crm.col.event"), c.t(r, "crm.col.detail")}, c.timelineRows(r, cu.Timeline), c.t(r, "crm.empty")))
+}

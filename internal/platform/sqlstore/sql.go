@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -71,6 +72,35 @@ func arg(v any) any {
 
 // stamp formats t as the schema's timestamp text.
 func stamp(t time.Time) string { return t.UTC().Format(codexmap.Stamp) }
+
+// rawBind is bind for the raw database/sql calls of a connection (QueryContext, QueryRowContext),
+// which do not rewrite ? placeholders: PostgreSQL gets $1, $2, ...
+func rawBind(conn *db.DB, q string, p P) (string, []any) {
+	s, a := bind(q, p)
+	if conn.Dialect() != db.Postgres || !strings.Contains(s, "?") {
+		return s, a
+	}
+	var out strings.Builder
+	n := 0
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"' || c == '`':
+			quote = c
+		case c == '?':
+			n++
+			out.WriteString("$" + strconv.Itoa(n))
+			continue
+		}
+		out.WriteByte(c)
+	}
+	return out.String(), a
+}
 
 // one scans the first row into dst; no row is an error that matches sql.ErrNoRows.
 func one(ctx context.Context, dst any, q string, p P) error {

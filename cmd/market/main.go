@@ -22,9 +22,10 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
 
-	crm "github.com/fastygo/market-crm"
+	mcrm "github.com/fastygo/market-crm"
 
 	"github.com/fastygo/market/internal/account"
+	"github.com/fastygo/market/internal/crm"
 	"github.com/fastygo/market/internal/crmhost"
 	"github.com/fastygo/market/internal/i18n"
 	"github.com/fastygo/market/internal/licensing"
@@ -42,6 +43,7 @@ import (
 	"github.com/fastygo/market/internal/payments/yookassa"
 	"github.com/fastygo/market/internal/platform/clientip"
 	"github.com/fastygo/market/internal/platform/metrics"
+	"github.com/fastygo/market/internal/platform/metrics/dbxmetrics"
 	"github.com/fastygo/market/internal/platform/pb"
 	"github.com/fastygo/market/internal/platform/ratelimit"
 	"github.com/fastygo/market/internal/region/ru"
@@ -97,7 +99,7 @@ func main() {
 		if db, ok := e.App.NonconcurrentDB().(*dbx.DB); ok {
 			pools["nonconcurrent"] = db
 		}
-		met.InstrumentDB(pools)
+		dbxmetrics.InstrumentDB(met, pools)
 		return nil
 	})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Automigrate: false})
@@ -232,7 +234,7 @@ func main() {
 		}
 		// sales CRM (market-crm, ADR-0039) inside the market pipeline
 		sales := h.SalesConfig()
-		h.Extend(func(m *http.ServeMux) { crm.Mount(m, se.App, sales) })
+		h.Extend(func(m *http.ServeMux) { crm.Mount(m, crmhost.Reader{App: se.App}, sales) })
 		wrapped := apis.WrapStdHandler(h)
 		for _, p := range append(web.AllPatterns(), sales.Patterns()...) {
 			method, path, _ := strings.Cut(p, " ")
@@ -368,7 +370,7 @@ func wire(app core.App, cfg config, dict *i18n.Dict, fake bool, brand func(conte
 	magic := account.Magic{Key: sessionKey}
 	// every email goes through the one sender and is journaled in
 	// mail_events for the sales CRM (ADR-0039)
-	mailer := crmhost.Sender{Next: mailSender(app), Journal: crm.Journal{App: app}}
+	mailer := crmhost.Sender{Next: mailSender(app), Journal: mcrm.Journal{App: app}}
 	freezes := &pb.Freezes{App: app}
 	svc.Freezes = freezes
 	note := &notify.Service{Store: &pb.Account{App: app}, Users: users, Magic: magic, Mailer: mailer, Dict: dict, // emails in the instance locale (ui_messages overlay)

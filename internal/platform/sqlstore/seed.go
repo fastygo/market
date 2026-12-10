@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/fastygo/market/internal/codexmap"
+	"github.com/fastygo/market/internal/content"
+	"github.com/fastygo/market/internal/editorial"
 )
 
 // SeedCatalog adds the placeholder catalog of the PocketBase seed migrations (ADR-0016: no real
@@ -46,9 +48,14 @@ func SeedCatalog(ctx context.Context) error {
 			{"agency-site", "Agency site", "A ready agency site with case studies.", "templates", 490000},
 			{"shop-starter", "Shop starter", "A digital shop template with catalog pages.", "templates", 390000},
 		} {
+			desc := p.excerpt + "\n\nPlaceholder description for the phase 0 skeleton."
+			descHTML, err := content.Render(desc)
+			if err != nil {
+				return err
+			}
 			pr := newRec("products")
 			pr.Load(map[string]any{"seller": seller, "slug": p.slug, "product_type": "plain", "category": cats[p.cat],
-				"title": p.title, "excerpt": p.excerpt, "description": p.excerpt + "\n\nPlaceholder description for the phase 0 skeleton.",
+				"title": p.title, "excerpt": p.excerpt, "description": desc, "description_html": descHTML, "affiliate_enabled": true,
 				"status": "published", "published_at": codexmap.Now(), "demo_url": "https://example.com/demo/" + p.slug,
 				"sale_mode": "on_sale"})
 			if err := save(ctx, pr); err != nil {
@@ -69,4 +76,40 @@ func SeedCatalog(ctx context.Context) error {
 		}
 		return SyncKinds(ctx)
 	})
+}
+
+// seedPages are the placeholder pages of the PocketBase migration 1764000013 (ADR-0035): the
+// editor replaces them in the cabinet; English only in the repo (ADR-0016).
+var seedPages = []struct{ slug, title, kind string }{
+	{"terms", "Terms of use", "legal"},
+	{"privacy", "Privacy policy", "legal"},
+	{"offer", "Public offer", "legal"},
+	{"refund", "Refund policy", "legal"},
+	{"licenses", "Licenses", "legal"},
+	{"about", "About the market", "info"},
+	{"help", "Help for buyers", "info"},
+	{"sell", "Sell on the market", "info"},
+	{"rules", "Publishing rules", "info"},
+	{"contacts", "Contacts", "info"},
+}
+
+const seedPageBody = "This page is a draft. The editor replaces this text in the cabinet (Editor, Pages)."
+
+// SeedPages adds the placeholder legal and info pages (published, version 1, updated_by seed)
+// that are missing; pb:import replaces them with the PocketBase pages.
+func SeedPages(ctx context.Context) error {
+	e := &Editorial{}
+	for _, p := range seedPages {
+		n, err := count(ctx, `SELECT COUNT(*) FROM entries WHERE kind = 'page' AND slug = {:s}`, P{"s": p.slug})
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			continue
+		}
+		if err := e.SavePage(ctx, editorial.Page{Slug: p.slug, Title: p.title, Body: seedPageBody, Kind: p.kind, Version: "1"}, "seed"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
