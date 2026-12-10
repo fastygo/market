@@ -2,7 +2,7 @@
 TEMPL ?= templ
 BIN   ?= bin/market
 
-.PHONY: all generate design uisem css editor editor-check ui8kit build test run verify clean
+.PHONY: all generate design uisem css editor editor-check ui8kit ui8px build test run verify clean
 
 all: generate css editor build test
 
@@ -23,6 +23,9 @@ uisem:               ## semantic kit CSS (ADR-0029): ui/styles/generated/*, .ui8
 css: uisem           ## Tailwind v4: one stylesheet per skin -> internal/web/static/skins/<skin>.css (needs npm ci once)
 	for s in $(SKINS); do npx --no-install tailwindcss -i ui/styles/entries/$$s.css -o internal/web/static/skins/$$s.css --minify || exit 1; done
 	go run ./scripts/fontver
+
+ui8px:               ## ui8px 8+4 gate (0.5.0 @ 7e5eb9a, max 0) on the panel views; screens report only
+	scripts/ui8px.sh --screens
 
 ui8kit:              ## reinstall the pinned UI8Kit templ kit from the registry
 	scripts/ui8kit.sh

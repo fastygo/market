@@ -48,6 +48,9 @@ jobs:
           # verify.sh also runs go vet and go test -race; the verify job covers those, so cut them.
           sed -e 's/^\(\s*\)go vet .*/\1:/' -e 's/^\(\s*\)go test -race.*/\1:/' scripts/verify.sh > scripts/verify-ci.sh
           bash scripts/verify-ci.sh
+      # ui8px 0.5.0 built from ui8kit/ui8px-cli at 7e5eb9a (checked): max 0 on the panel views
+      - name: ui8px 8+4 gate (panel views)
+        run: scripts/ui8px.sh
 
   smoke:
     name: Laravel Go smoke (${{ matrix.mode }}, SQLite, pb:import)

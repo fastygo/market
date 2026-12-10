@@ -181,6 +181,19 @@ settings are gone; `MARKET_MAIL_PROVIDER` defaults to `smtp` when `MARKET_SMTP_H
 the refund endpoint; PocketBase superuser tokens are gone). Laravel adds `APP_ENV`, `APP_KEY`, `APP_DATA_DIR`,
 `DB_CONNECTION`, `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_ENABLED`.
 
+## UI8Kit rules
+
+The storefront, cabinet and editor screens (`internal/web/screens`, templ on the UI8Kit kit in
+`ui/kit`) are the same files in both binaries, so the two stacks render the same DOM; `verify.sh`
+keeps the raw-tag and literal-text gates on them (rules 02 and 04; raw tags only where the kit has
+no primitive, as allowed). The Laravel Go panel views (`resources/views`, the starter's panel) pass
+the ui8px 8+4 gate with `max 0` (`scripts/ui8px.sh`, ui8px 0.5.0 built from `ui8kit/ui8px-cli` at
+`7e5eb9a`, policy `.ui8px/policy` as in the starter; CI runs it). The screens are app screens:
+ui8kit/contract rule 05 gives the Apps layer no 8+4 and no `spacing` group, so `scripts/ui8px.sh
+--screens` only reports them (52 findings today, mostly `gap-3`, `gap-1`, `gap-1.5`, `mt-0.5`,
+`p-3` and utilities the preset does not list). They are not changed during the migration: the
+PocketBase binary serves the same screens in production until the cut-over.
+
 ## Importing a PocketBase market
 
 ```bash

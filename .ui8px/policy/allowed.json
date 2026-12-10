@@ -1,0 +1,8 @@
+{
+  "extends": "ui8kit",
+  "utilities": [
+    "border-b",
+    "overflow-x-auto",
+    "font-mono"
+  ]
+}

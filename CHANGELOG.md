@@ -34,6 +34,8 @@
   (`managed:token-*`), `/mcp` with the buildytech/mcp v0.1.0 tools; the smoke script checks it.
 - Case-insensitive Cyrillic (any Unicode) catalog search on SQLite: `internal/platform/sqlitefold`
   overrides SQLite's ASCII-only `LOWER`/`UPPER` for the Laravel Go build.
+- ui8px 8+4 gate (`scripts/ui8px.sh`, ui8px 0.5.0 built from ui8kit/ui8px-cli at 7e5eb9a, max 0)
+  on the Laravel Go panel views, in CI; `--screens` reports the app screens (no 8+4 rule there).
 - Sellers and offers saved in the Laravel Go panel get their Codex `entries` row (kind seller /
   offer) on save; `SyncKinds` drops the rows of deleted ones.
 
