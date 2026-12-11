@@ -1,13 +1,6 @@
-// Package commands lists the starter's console commands (besides Laravel's own).
+// Package commands lists the market's console commands (besides Laravel's own).
 package commands
 
-import (
-	laravel "go.laravel.com"
-
-	"github.com/fastygo/market/internal/admin"
-)
-
-// All are the application's commands.
-var All = append([]laravel.Command{
-	&admin.UserCommand{},
-}, Market()...)
+// All are the application's commands: the market's operator commands and, in the default build,
+// admin:user (panel.go).
+var All = append(panelCommands(), Market()...)

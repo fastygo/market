@@ -27,7 +27,6 @@ import (
 	"github.com/fastygo/market/commands"
 	"github.com/fastygo/market/database/migrations"
 	"github.com/fastygo/market/database/seeders"
-	"github.com/fastygo/market/internal/admin"
 	"github.com/fastygo/market/internal/i18n"
 	"github.com/fastygo/market/internal/managed"
 	"github.com/fastygo/market/internal/marketapp"
@@ -37,6 +36,7 @@ import (
 	_ "github.com/fastygo/market/internal/platform/sqlitefold" // Unicode LOWER/UPPER on SQLite
 	"github.com/fastygo/market/internal/platform/sqlstore"
 	"github.com/fastygo/market/internal/ui8kit/blocks"
+	"github.com/fastygo/market/internal/uploads"
 	"github.com/fastygo/market/internal/version"
 	"github.com/fastygo/market/internal/viewfuncs"
 	"github.com/fastygo/market/internal/web"
@@ -89,7 +89,7 @@ func register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, cfg *config.Config) {
 		// /media/{file} is always served; the panel only when ADMIN_ENABLED is not false (and never
 		// in a headless build: panelRoutes is empty there).
-		admin.SupportRoutes(route, s.DataDir)
+		uploads.Routes(route, s.DataDir)
 		if s.AdminEnabled {
 			panelRoutes(route, s)
 		}
@@ -108,12 +108,7 @@ func register(app *laravel.Registrar) error {
 		return err
 	}
 	app.Ticks(com.Ticks()...)
-	// sellers and offers saved in the panel get their Codex entries row at once (kind seller / offer)
-	admin.Revise = func(ctx context.Context, table string, ids []string, op string) {
-		if err := sqlstore.SyncKindsOnSave(ctx, table, ids, op); err != nil {
-			slog.Warn("sync kinds on save", "table", table, "err", err)
-		}
-	}
+	panelHooks()
 	// the BuildY managed API (/api/v1, /mcp) when BUILDY_MANAGED=1: Codex entries, terms,
 	// comments and the orders, read only (internal/managed)
 	if managed.Enabled(app.Env()) {
@@ -164,7 +159,7 @@ func Storefront(ctx context.Context, s *services.Services, com *marketapp.Commer
 	if err != nil {
 		return nil, err
 	}
-	mediaDir := admin.MediaDir(s.DataDir)
+	mediaDir := uploads.Dir(s.DataDir)
 	covers := media.NewStore(filepath.Join(mediaDir, "covers"))
 	repo := &sqlstore.Catalog{MediaDir: mediaDir, Covers: covers}
 	ed := &sqlstore.Editorial{Locale: s.ContentLocale}

@@ -1,3 +1,5 @@
+//go:build !headless
+
 package sqlstore_test
 
 import (

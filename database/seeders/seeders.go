@@ -6,13 +6,9 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math/big"
-	"os"
-	"path/filepath"
 
 	laravel "go.laravel.com"
 
-	"github.com/fastygo/market/internal/admin"
-	"github.com/fastygo/market/internal/boot"
 	"github.com/fastygo/market/internal/codexmap"
 	"github.com/fastygo/market/internal/platform/sqlstore"
 	"go.laravel.com/db"
@@ -35,22 +31,10 @@ var All = []laravel.Seeder{
 // log. Change it with `market admin:user <email>` and delete the file.
 func Database(ctx context.Context) error {
 	s := services.From(ctx)
-	// A headless build has no panel to sign in to: no first admin (`market admin:user` still
-	// creates one for a later full build of the same database).
-	has, err := db.Table("admin_users").Exists(ctx)
-	if err != nil {
+	// the first admin of the panel (firstadmin.go); a headless build has no panel to sign in to and
+	// seeds none (firstadmin_headless.go)
+	if err := seedFirstAdmin(ctx, s); err != nil {
 		return err
-	}
-	if !has && !admin.Headless {
-		password := s.AdminPassword
-		if s.Production && !admin.StrongEnough(password) {
-			if password, err = generatedAdminPassword(s.DataDir, s.AdminEmail); err != nil {
-				return err
-			}
-		}
-		if _, err := admin.UpsertLocalUser(ctx, s.AdminEmail, "Admin", password, "admin"); err != nil {
-			return err
-		}
 	}
 	if err := seedTaxonomies(ctx); err != nil {
 		return err
@@ -93,22 +77,6 @@ func seedTaxonomies(ctx context.Context) error {
 	stamp := codexmap.Now()
 	return db.Table("taxonomies").Insert(ctx, db.Values{"id": "category", "name": "Categories", "hierarchical": 1,
 		"kinds": `["product"]`, "created_at": stamp, "updated_at": stamp})
-}
-
-// generatedAdminPassword makes a random first-admin password and saves it next to the
-// database for the operator to read once.
-func generatedAdminPassword(dir, email string) (string, error) {
-	password, err := RandomPassword(24)
-	if err != nil {
-		return "", err
-	}
-	path := filepath.Join(dir, "initial-admin-password")
-	if err := boot.WritePrivate(path, email+"\n"+password+"\n"); err != nil {
-		return "", fmt.Errorf("could not write %s: %w", path, err)
-	}
-	fmt.Fprintf(os.Stderr, "ADMIN_PASSWORD is not set to a strong value, so the first admin %s got a random "+
-		"password. Read it from %s (owner-only), then change it with `market admin:user %s` and delete the file.\n", email, path, email)
-	return password, nil
 }
 
 // alphabet has no look-alike characters (0 O 1 l I).

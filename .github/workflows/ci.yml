@@ -38,6 +38,11 @@ jobs:
         run: |
           CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags "-s -w" -o market ./cmd/market
           ls -l market | awk '{print "market (${{ matrix.variant }}): " $5 " bytes"}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The headless binary links no panel code
+        if: matrix.variant == 'headless'
+        run: |
+          if go list -tags headless -deps ./cmd/market | grep -E '/internal/(admin|marketadmin)$'; then
+            echo "::error::the headless build links the admin panel"; exit 1; fi
       - run: go mod tidy -diff
 
   hygiene:

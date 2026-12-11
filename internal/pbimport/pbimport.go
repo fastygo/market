@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/fastygo/market/internal/uploads"
 	"io"
 	"os"
 	"path/filepath"
@@ -438,25 +439,8 @@ func (im *importer) file(ctx context.Context, collection, recordID, field, name 
 
 // mediaName is the flat file name under media/ (letters, digits, dots and dashes, under 64
 // characters: the rule of /media/{file}).
-func mediaName(recordID, name string) string {
-	var b strings.Builder
-	for _, c := range recordID + "-" + name {
-		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-' {
-			b.WriteRune(c)
-		} else {
-			b.WriteByte('-')
-		}
-	}
-	s := b.String()
-	if len(s) > 63 {
-		ext := filepath.Ext(s)
-		if len(ext) > 10 {
-			ext = ""
-		}
-		s = s[:63-len(ext)] + ext
-	}
-	return s
-}
+// mediaName is the /media file name of a PocketBase file (the /api/files redirect uses the same).
+func mediaName(recordID, name string) string { return uploads.LegacyName(recordID, name) }
 
 func mimeOf(name string) string {
 	switch strings.ToLower(filepath.Ext(name)) {

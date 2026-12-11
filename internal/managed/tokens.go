@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -15,7 +16,7 @@ import (
 
 	"go.laravel.com/db"
 
-	"github.com/fastygo/market/internal/admin"
+	"go.laravel.com/str"
 
 	"github.com/buildytech/mcp/contract"
 )
@@ -143,7 +144,7 @@ func Issue(ctx context.Context, name string, scopes []string, days int) (string,
 	now := time.Now()
 	prefix := random(10)
 	secret := TokenPrefix + prefix + "_" + random(40)
-	t := Token{ID: admin.NewID(), Name: name, Prefix: TokenPrefix + prefix, Scopes: scopes,
+	t := Token{ID: str.ULID(), Name: name, Prefix: TokenPrefix + prefix, Scopes: scopes,
 		ExpiresAt: stampAt(now.Add(time.Duration(days) * 24 * time.Hour)), CreatedAt: stampAt(now)}
 	raw, _ := json.Marshal(scopes)
 	err = db.Table(tokensTable).Insert(ctx, db.Values{
@@ -156,10 +157,25 @@ func Issue(ctx context.Context, name string, scopes []string, days int) (string,
 	return secret, t, nil
 }
 
-func tokenOf(rec admin.Record) Token {
-	t := Token{ID: text(rec, "id"), Name: text(rec, "name"), Prefix: text(rec, "prefix"), ExpiresAt: text(rec, "expires_at"),
-		RevokedAt: text(rec, "revoked_at"), LastUsedAt: text(rec, "last_used_at"), CreatedAt: text(rec, "created_at")}
-	_ = json.Unmarshal([]byte(text(rec, "scopes")), &t.Scopes)
+// tokenRow is one row of the tokens table.
+type tokenRow struct {
+	ID         string         `db:"id"`
+	Name       string         `db:"name"`
+	Prefix     string         `db:"prefix"`
+	TokenHash  string         `db:"token_hash"`
+	Scopes     sql.NullString `db:"scopes"`
+	ExpiresAt  sql.NullString `db:"expires_at"`
+	RevokedAt  sql.NullString `db:"revoked_at"`
+	LastUsedAt sql.NullString `db:"last_used_at"`
+	CreatedAt  sql.NullString `db:"created_at"`
+}
+
+const tokenColumns = "id, name, prefix, token_hash, scopes, expires_at, revoked_at, last_used_at, created_at"
+
+func tokenOf(rec tokenRow) Token {
+	t := Token{ID: rec.ID, Name: rec.Name, Prefix: rec.Prefix, ExpiresAt: rec.ExpiresAt.String,
+		RevokedAt: rec.RevokedAt.String, LastUsedAt: rec.LastUsedAt.String, CreatedAt: rec.CreatedAt.String}
+	_ = json.Unmarshal([]byte(rec.Scopes.String), &t.Scopes)
 	if t.Scopes == nil {
 		t.Scopes = []string{}
 	}
@@ -168,8 +184,8 @@ func tokenOf(rec admin.Record) Token {
 
 // ListTokens answers every token, newest first (revoked and expired ones too).
 func ListTokens(ctx context.Context) ([]Token, error) {
-	rows, err := admin.Rows(ctx, db.Table(tokensTable).OrderByDesc("created_at").OrderByDesc("id"))
-	if err != nil {
+	var rows []tokenRow
+	if err := db.SelectInto(ctx, &rows, "SELECT "+tokenColumns+" FROM "+tokensTable+" ORDER BY created_at DESC, id DESC"); err != nil {
 		return nil, err
 	}
 	out := make([]Token, 0, len(rows))
@@ -192,14 +208,14 @@ func Authenticate(ctx context.Context, secret string) (*Token, error) {
 	if !ok || len(rest) != 51 || rest[10] != '_' {
 		return nil, ErrBadToken
 	}
-	rec, err := admin.First(ctx, db.Table(tokensTable).WhereEq("prefix", TokenPrefix+rest[:10]))
-	if err != nil {
+	var recs []tokenRow
+	if err := db.SelectInto(ctx, &recs, "SELECT "+tokenColumns+" FROM "+tokensTable+" WHERE prefix = ? LIMIT 1", TokenPrefix+rest[:10]); err != nil {
 		return nil, err
 	}
-	if rec == nil || subtle.ConstantTimeCompare([]byte(text(rec, "token_hash")), []byte(hashOf(secret))) != 1 {
+	if len(recs) == 0 || subtle.ConstantTimeCompare([]byte(recs[0].TokenHash), []byte(hashOf(secret))) != 1 {
 		return nil, ErrBadToken
 	}
-	t := tokenOf(rec)
+	t := tokenOf(recs[0])
 	now := time.Now()
 	if t.RevokedAt != "" || t.ExpiresAt <= stampAt(now) {
 		return nil, ErrBadToken
@@ -211,5 +227,3 @@ func Authenticate(ctx context.Context, secret string) (*Token, error) {
 	}
 	return &t, nil
 }
-
-func text(rec admin.Record, key string) string { return admin.Display(rec[key]) }

@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fastygo/market/internal/admin"
 	"github.com/fastygo/market/internal/platform/metrics"
+	"github.com/fastygo/market/internal/uploads"
 	"go.laravel.com/db"
 
 	laravel "go.laravel.com"
@@ -168,7 +168,7 @@ func Build(o Options) (*Commerce, error) {
 	}
 	lic := &licensing.Service{Store: &sqlstore.Downloads{}, Signer: licensing.Signer{Key: dlKey}, Presigner: presigner, URLTTL: cfg.URLTTL}
 	rels := &sqlstore.Releases{}
-	items := &sqlstore.Authoring{MediaDir: admin.MediaDir(o.DataDir)}
+	items := &sqlstore.Authoring{MediaDir: uploads.Dir(o.DataDir)}
 	cab := &web.Cabinet{Users: users, Magic: magic, Orders: &sqlstore.Account{}, Mailer: note, CSRFKey: cfg.SessionKey,
 		Items: items, Roles: &sqlstore.Cabinet{}, Releases: rels, Moderation: rels, SaleMode: items,
 		Secure: strings.HasPrefix(publicURL, "https://"), AllowedOrigin: origin(publicURL),

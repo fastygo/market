@@ -42,7 +42,7 @@ type Handlers struct {
 	Settings Settings
 }
 
-// Routes registers the panel under p.Path (/media/{file} is SupportRoutes, registered without the
+// Routes registers the panel under p.Path (/media/{file} is internal/uploads, registered without the
 // panel too).
 func Routes(route *routing.Router, h *Handlers) {
 	base := h.Panel.Path
