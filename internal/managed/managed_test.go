@@ -22,6 +22,9 @@ func TestScopesAddOrdersRead(t *testing.T) {
 	if slices.Contains(AgentScopes, "tokens:write") {
 		t.Fatal("agent tokens must not manage tokens")
 	}
+	if slices.Contains(AgentScopes, "orders:read") {
+		t.Fatal("a token without a scope list must not read orders (customer emails)")
+	}
 	if _, err := NormalizeScopes([]string{"orders:read", "entries:read"}); err != nil {
 		t.Fatal(err)
 	}

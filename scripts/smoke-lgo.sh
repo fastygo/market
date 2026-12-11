@@ -36,6 +36,8 @@ fi
 if [ "$BUILDY_MANAGED" = 1 ]; then
   TOK=$("$BIN" managed:token-create --name smoke --scopes entries:read,orders:read,comments:read 2>/dev/null | grep -o '"token":"[^"]*' | sed 's/.*:"//')
   WTOK=$("$BIN" managed:token-create --name smoke-w --scopes entries:write 2>/dev/null | grep -o '"token":"[^"]*' | sed 's/.*:"//')
+  # A token created without a scope list (an agent token) never reads customer emails.
+  ATOK=$("$BIN" managed:token-create --name smoke-agent 2>/dev/null | grep -o '"token":"[^"]*' | sed 's/.*:"//')
 fi
 "$BIN" serve --host 127.0.0.1 --port "$PORT" > serve.log 2>&1 &
 PID=$!; trap 'kill $PID 2>/dev/null; rm -rf "$DIR"' EXIT
@@ -109,6 +111,7 @@ if [ "$BUILDY_MANAGED" = 1 ]; then
   api 401 "/orders" ""
   api 200 "/orders" orders -H "Authorization: Bearer $TOK"
   if [ -z "$PB" ] && ! grep -q '"total":[1-9]' "$DIR/api.json"; then echo "FAIL api /orders: no order after the purchase"; fail=1; fi
+  api 403 "/orders" "" -H "Authorization: Bearer $ATOK"
   api 405 "/entries" "" -X POST -H "Authorization: Bearer $WTOK"
   api 401 "/entries" "" -H "Authorization: Bearer bty_nope"
   got=$(curl -s -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' $B/mcp \

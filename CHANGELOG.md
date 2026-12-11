@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- Managed API (`internal/managed`, Laravel Go build only): `orders:read` is never given to a token
+  created without a scope list (`AgentScopes`, `managed:token-create` without `--scopes`), so an
+  agent token cannot read customer emails; name `orders:read` to read orders (ui8kit/contract
+  `EXPLICIT_SCOPES_V1`). `scripts/smoke-lgo.sh` checks that such a token gets 403 on `/orders`.
+
 ### Added
 - Import rehearsal and cut-over runbook (`docs/migration-from-pocketbase.md`): `scripts/rehearse-import.sh`
   (a PocketBase binary makes orders, refunds, a chargeback, a frozen price, payouts and webhook

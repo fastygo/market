@@ -38,8 +38,10 @@ func withStarterScopes(names []string) []string {
 	return slices.Insert(out, at, starterScopes...)
 }
 
-// AgentScopes are the scopes of a day-to-day content agent: everything but tokens:write.
-var AgentScopes = slices.DeleteFunc(slices.Clone(Scopes), func(s string) bool { return s == "tokens:write" })
+// AgentScopes are the scopes of a day-to-day content agent: everything but orders:read (customer
+// emails are personal data) and tokens:write (ui8kit/contract EXPLICIT_SCOPES_V1). A token reads
+// orders only when orders:read is asked for by name.
+var AgentScopes = slices.DeleteFunc(slices.Clone(Scopes), func(s string) bool { return s == "orders:read" || s == "tokens:write" })
 
 const (
 	// TokenPrefix starts every secret ("bty_" + 10-char lookup prefix + "_" + secret).
