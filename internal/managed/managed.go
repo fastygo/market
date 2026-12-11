@@ -26,6 +26,10 @@ const (
 	Prefix = "/api/v1"
 	// EnvManaged turns the API on ("1").
 	EnvManaged = "BUILDY_MANAGED"
+	// EnvPublicRead ("1") lets requests without a token read the published, public records
+	// (manifest, entries, terms, comments, menus, settings, dictionary, the contract documents).
+	// Off by default: every /api/v1 route and /mcp answers 401 without a valid Bearer token.
+	EnvPublicRead = "BUILDY_MANAGED_PUBLIC_READ"
 	// CodexVersion is the contract version the records follow.
 	CodexVersion = "0.4.0"
 )
@@ -34,6 +38,9 @@ var localeRe = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 
 // Enabled reports BUILDY_MANAGED=1.
 func Enabled(env *config.Env) bool { return strings.TrimSpace(env.String(EnvManaged, "")) == "1" }
+
+// PublicRead reports BUILDY_MANAGED_PUBLIC_READ=1 (anonymous reads of public records).
+func PublicRead(env *config.Env) bool { return strings.TrimSpace(env.String(EnvPublicRead, "")) == "1" }
 
 // Site is what the API needs to know about the running market.
 type Site struct {
@@ -46,6 +53,9 @@ type Site struct {
 	Locale string
 	// Version is the market version (manifest version).
 	Version string
+	// PublicRead lets requests without a token read public records (BUILDY_MANAGED_PUBLIC_READ=1);
+	// false (the default) answers 401 to them.
+	PublicRead bool
 }
 
 // normLocale returns l when it is a BCP 47 tag, else "en".
@@ -80,20 +90,20 @@ func Routes(route *routing.Router, s Site) {
 type api struct{ site Site }
 
 func (a *api) routes(route *routing.Router) {
-	route.Get("/manifest", auth(a.manifest)).Name("api.manifest")
-	route.Get("/openapi.json", auth(a.openapi)).Name("api.openapi")
-	route.Get("/dictionary", auth(a.dictionary)).Name("api.dictionary")
-	route.Get("/entries", auth(a.entries)).Name("api.entries")
-	route.Get("/entries/{id}", auth(a.entry)).Name("api.entries.show")
-	route.Get("/terms", auth(a.terms)).Name("api.terms")
-	route.Get("/terms/{id}", auth(a.term)).Name("api.terms.show")
-	route.Get("/taxonomies", auth(a.taxonomies)).Name("api.taxonomies")
-	route.Get("/comments", auth(a.comments)).Name("api.comments")
-	route.Get("/comments/{id}", auth(a.comment)).Name("api.comments.show")
-	route.Get("/menus", auth(a.menus)).Name("api.menus")
-	route.Get("/menus/{id}", auth(a.menu)).Name("api.menus.show")
-	route.Get("/mcp-tools.json", auth(a.mcpTools)).Name("api.mcp_tools")
-	route.Get("/settings", auth(a.settings)).Name("api.settings")
+	route.Get("/manifest", a.read(a.manifest)).Name("api.manifest")
+	route.Get("/openapi.json", a.read(a.openapi)).Name("api.openapi")
+	route.Get("/dictionary", a.read(a.dictionary)).Name("api.dictionary")
+	route.Get("/entries", a.read(a.entries)).Name("api.entries")
+	route.Get("/entries/{id}", a.read(a.entry)).Name("api.entries.show")
+	route.Get("/terms", a.read(a.terms)).Name("api.terms")
+	route.Get("/terms/{id}", a.read(a.term)).Name("api.terms.show")
+	route.Get("/taxonomies", a.read(a.taxonomies)).Name("api.taxonomies")
+	route.Get("/comments", a.read(a.comments)).Name("api.comments")
+	route.Get("/comments/{id}", a.read(a.comment)).Name("api.comments.show")
+	route.Get("/menus", a.read(a.menus)).Name("api.menus")
+	route.Get("/menus/{id}", a.read(a.menu)).Name("api.menus.show")
+	route.Get("/mcp-tools.json", a.read(a.mcpTools)).Name("api.mcp_tools")
+	route.Get("/settings", a.read(a.settings)).Name("api.settings")
 	route.Get("/settings/{key}", require("settings:read", a.settingKey)).Name("api.settings.key")
 	route.Get("/content-types", require("types:read", a.contentTypes)).Name("api.content-types")
 	route.Get("/content-types/{id}", require("types:read", a.contentType)).Name("api.content-types.show")

@@ -10,6 +10,19 @@ The API is **read only**: every write route and write tool answers `405` / tool 
 Content goes through the market's moderation and money rules in the panel (`/admin`, full build)
 and the cabinets (`/seller`, `/editor`, `/studio`, both builds).
 
+## Access
+
+Every `/api/v1` route and `POST /mcp` needs a Bearer token (`401` without one). With
+`BUILDY_MANAGED_PUBLIC_READ=1` requests without a token may read the published, public records
+(manifest, entries, terms, comments, menus, settings, dictionary and the contract documents);
+orders, media, revisions, settings by key and the token routes always need their scope.
+
+A token without `entries:read` sees what the storefront shows: published, public, listed entries;
+an offer only while it is active and its product is published (an archived product does not show
+through its offers). `entries:read` (the default agent scopes) also reads drafts and archived rows.
+`MARKET_OPERATOR_TOKEN` is not a managed token: it only signs the operator endpoints (refunds);
+BuildY uses a token made with `managed:token-create`.
+
 ## Tokens and scopes
 
 `market managed:token-create --name <n> [--scopes a,b]`, `managed:token-list`,

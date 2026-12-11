@@ -113,6 +113,7 @@ func register(app *laravel.Registrar) error {
 	// comments and the orders, read only (internal/managed)
 	if managed.Enabled(app.Env()) {
 		managed.Register(app, managed.Site{Title: "Market", Locale: s.ContentLocale, Version: version.Version,
+			PublicRead: managed.PublicRead(app.Env()),
 			Name: func(ctx context.Context) string {
 				sf, err := repo.Storefront(ctx, s.Storefront)
 				if err != nil {

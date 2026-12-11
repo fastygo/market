@@ -334,6 +334,11 @@ func entryWhere(q Query, drafts bool, id string) (string, []any) {
 		if id == "" {
 			where = append(where, "NOT EXISTS (SELECT 1 FROM product_details d WHERE d.entry_id = e.id AND d.listed = 0)")
 		}
+		// an offer is public only while it is active and its product is published and public
+		// (an archived or draft product must not show through its offers)
+		where = append(where, `(e.kind <> 'offer' OR EXISTS (SELECT 1 FROM offers o JOIN entries p ON p.id = o.product_id
+			WHERE o.id = e.id AND o.active = 1 AND p.deleted_at IS NULL AND p.status = 'published'
+			AND COALESCE(NULLIF(p.visibility, ''), 'public') = 'public'))`)
 	}
 	if id != "" {
 		where, args = append(where, "e.id = ?"), append(args, id)

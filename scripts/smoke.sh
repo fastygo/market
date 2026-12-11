@@ -38,6 +38,8 @@ if [ "$BUILDY_MANAGED" = 1 ]; then
   WTOK=$("$BIN" managed:token-create --name smoke-w --scopes entries:write 2>/dev/null | grep -o '"token":"[^"]*' | sed 's/.*:"//')
   # A token created without a scope list (an agent token) never reads customer emails.
   ATOK=$("$BIN" managed:token-create --name smoke-agent 2>/dev/null | grep -o '"token":"[^"]*' | sed 's/.*:"//')
+  # A token without entries:read sees only what the public storefront shows.
+  PTOK=$("$BIN" managed:token-create --name smoke-public --scopes comments:read 2>/dev/null | grep -o '"token":"[^"]*' | sed 's/.*:"//')
 fi
 "$BIN" serve --host 127.0.0.1 --port "$PORT" > serve.log 2>&1 &
 PID=$!; trap 'kill $PID 2>/dev/null; rm -rf "$DIR"' EXIT
@@ -94,23 +96,29 @@ if [ -z "$PB" ]; then
   check 303 /editor/sales
 fi
 if [ "$BUILDY_MANAGED" = 1 ]; then
-  # managed API: public reads, orders behind orders:read, writes read only, MCP tools
+  # managed API: no anonymous reads (BUILDY_MANAGED_PUBLIC_READ unset), orders behind orders:read,
+  # writes read only, MCP tools
   api() { local want=$1 path=$2 name=$3; shift 3; local got
     got=$(curl -s -o "$DIR/api.json" -w '%{http_code}' "$@" "$B/api/v1$path")
     if [ "$got" != "$want" ]; then echo "FAIL api $path: $got (want $want)"; fail=1; else echo "ok   $got api $path"; fi
     if [ -n "${SMOKE_DUMP:-}" ] && [ -n "$name" ]; then mkdir -p "$SMOKE_DUMP"; cp "$DIR/api.json" "$SMOKE_DUMP/$name.json"; fi; }
-  api 200 "/entries?per_page=100" entries
+  for p in /manifest /openapi.json /dictionary /entries /terms /taxonomies /comments /menus/primary /settings /mcp-tools.json /orders; do
+    api 401 "$p" ""; done
+  got=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' $B/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+  if [ "$got" != 401 ]; then echo "FAIL mcp without a token: $got (want 401)"; fail=1; else echo "ok   401 mcp without a token"; fi
+  api 200 "/entries?per_page=100" entries -H "Authorization: Bearer $PTOK"
   # the product page's releases (version, changelog) are in the product metadata
   grep -q '"releases"' "$DIR/api.json" || { echo "FAIL api /entries: no product releases"; fail=1; }
+  # without entries:read only published, public records (an offer only with a published product)
+  if grep -qE '"status":"(draft|pending|archived)"' "$DIR/api.json"; then echo "FAIL api /entries: unpublished entry without entries:read"; fail=1; fi
   api 200 "/entries?per_page=100" entries-private -H "Authorization: Bearer $TOK"
-  api 200 "/terms?per_page=100" terms
-  api 200 "/taxonomies" taxonomies
+  api 200 "/terms?per_page=100" terms -H "Authorization: Bearer $PTOK"
+  api 200 "/taxonomies" taxonomies -H "Authorization: Bearer $PTOK"
   api 200 "/comments?per_page=100" comments -H "Authorization: Bearer $TOK"
-  api 200 "/menus/primary" menu
-  api 200 "/settings" settings
-  api 200 "/dictionary" dictionary
-  api 200 "/manifest" manifest
-  api 401 "/orders" ""
+  api 200 "/menus/primary" menu -H "Authorization: Bearer $PTOK"
+  api 200 "/settings" settings -H "Authorization: Bearer $PTOK"
+  api 200 "/dictionary" dictionary -H "Authorization: Bearer $PTOK"
+  api 200 "/manifest" manifest -H "Authorization: Bearer $PTOK"
   api 200 "/orders" orders -H "Authorization: Bearer $TOK"
   if [ -z "$PB" ] && ! grep -q '"total":[1-9]' "$DIR/api.json"; then echo "FAIL api /orders: no order after the purchase"; fail=1; fi
   api 403 "/orders" "" -H "Authorization: Bearer $ATOK"
@@ -121,10 +129,10 @@ if [ "$BUILDY_MANAGED" = 1 ]; then
   case "$got" in *'"result"'*'product'*) echo "ok   mcp list_entries";; *) echo "FAIL mcp list_entries: ${got:0:200}"; fail=1;; esac
   # contract 0.3.0 (buildytech/mcp v0.3.0): the served tool list, the new read routes, and the
   # site's data through MCP with an agent token (default scopes: no orders, no tokens)
-  api 200 "/mcp-tools.json" mcp-tools
+  api 200 "/mcp-tools.json" mcp-tools -H "Authorization: Bearer $ATOK"
   if [ "$(grep -o '"inputSchema"' "$DIR/api.json" | wc -l)" != 37 ]; then
     echo "FAIL api /mcp-tools.json: not the 37 contract tools"; fail=1; fi
-  api 200 "/openapi.json" openapi
+  api 200 "/openapi.json" openapi -H "Authorization: Bearer $ATOK"
   api 200 "/media?per_page=100" media -H "Authorization: Bearer $TOK"
   api 200 "/settings/title" setting -H "Authorization: Bearer $ATOK"
   api 200 "/content-types" content-types -H "Authorization: Bearer $ATOK"

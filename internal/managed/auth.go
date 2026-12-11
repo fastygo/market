@@ -77,6 +77,17 @@ func auth(next Handler) Handler {
 	}
 }
 
+// read wraps a read route: like auth, and without a token it answers 401 unless the site allows
+// public reads (Site.PublicRead, BUILDY_MANAGED_PUBLIC_READ=1).
+func (a *api) read(next Handler) Handler {
+	return auth(func(r *web.Request) *web.Response {
+		if !a.site.PublicRead && tokenFrom(r) == nil {
+			return unauthorized()
+		}
+		return next(r)
+	})
+}
+
 // require wraps a handler that needs a token with scope: 401 without a token, 403 without the scope.
 func require(scope string, next Handler) Handler {
 	return auth(func(r *web.Request) *web.Response {
