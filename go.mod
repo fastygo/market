@@ -7,7 +7,7 @@ replace github.com/ui8kit/codegen/generated/templ => ./ui/kit
 require (
 	github.com/HugoSmits86/nativewebp v1.3.0
 	github.com/a-h/templ v0.3.1070
-	github.com/buildytech/mcp v0.1.0
+	github.com/buildytech/mcp v0.3.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/prometheus/client_golang v1.25.0
 	github.com/ui8kit/codegen/generated/templ v0.0.0

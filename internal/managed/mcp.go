@@ -2,6 +2,7 @@ package managed
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -89,9 +90,23 @@ var handlers = map[string]handler{
 		return pageOf(queryArgs(args), []map[string]any{}), nil
 	},
 	"get_revision": func(context.Context, *api, *Token, mcp.Args) (any, error) { return nil, ErrNotFound },
-	"get_graph": func(context.Context, *api, *Token, mcp.Args) (any, error) {
-		return nil, &Problem{Status: 501, Code: "not_implemented", Message: "the market serves no content graph"}
+	"get_graph":    func(context.Context, *api, *Token, mcp.Args) (any, error) { return nil, errNoGraph },
+	// contract 0.3.0 (buildytech/mcp v0.3.0): the market has no runtime content types (its kinds are
+	// fixed: product, seller, offer, article, page, collection), one settings row per key of
+	// get_settings, and no writes
+	"list_content_types": func(context.Context, *api, *Token, mcp.Args) (any, error) {
+		return map[string]any{"data": []any{}}, nil
 	},
+	"get_content_type":    func(context.Context, *api, *Token, mcp.Args) (any, error) { return nil, ErrNotFound },
+	"create_content_type": readOnlyTool,
+	"update_content_type": readOnlyTool,
+	"delete_content_type": readOnlyTool,
+	"restore_revision":    readOnlyTool,
+	"delete_media":        readOnlyTool,
+	"get_setting": func(ctx context.Context, a *api, _ *Token, args mcp.Args) (any, error) {
+		return a.setting(ctx, args.Str("key"))
+	},
+	"set_setting": readOnlyTool,
 }
 
 // Tools are the contract's MCP tools, for docs and tests.
@@ -151,3 +166,8 @@ func (a *api) mcp(srv *mcp.Server, r *web.Request) *web.Response {
 	}
 	return web.JSON(json.RawMessage(reply.Body)).WithStatus(reply.Status)
 }
+
+// mcpToolsJSON is contract/mcp-tools.json (ui8kit/contract a929cbc, buildytech/mcp v0.3.0).
+//
+//go:embed contract/mcp-tools.json
+var mcpToolsJSON []byte

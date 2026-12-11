@@ -138,7 +138,7 @@ taxonomies|comments|menus|settings|media` (Codex v0.4 records straight from the 
 products, offers and sellers carry the codex commerce manifest fields in `metadata`, a seller's
 `legal_ids` / `tax_profile` only for a token with `entries:read`, marked private), `GET
 /api/v1/orders` and `/api/v1/orders/{id}` (contract `order.schema.json` with the lines, scope
-`orders:read`), the token routes, and `/mcp` (buildytech/mcp v0.1.0 tools). Tokens:
+`orders:read`), the token routes, and `/mcp` (buildytech/mcp v0.3.0 tools; coverage in `docs/managed.md`). Tokens:
 `managed:token-create --name <n> --scopes <list>`, `managed:token-list`, `managed:token-revoke <id>`.
 The smoke script checks every route and can dump the answers (`SMOKE_DUMP`); they validate against
 the contract schemas.

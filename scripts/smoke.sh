@@ -100,6 +100,8 @@ if [ "$BUILDY_MANAGED" = 1 ]; then
     if [ "$got" != "$want" ]; then echo "FAIL api $path: $got (want $want)"; fail=1; else echo "ok   $got api $path"; fi
     if [ -n "${SMOKE_DUMP:-}" ] && [ -n "$name" ]; then mkdir -p "$SMOKE_DUMP"; cp "$DIR/api.json" "$SMOKE_DUMP/$name.json"; fi; }
   api 200 "/entries?per_page=100" entries
+  # the product page's releases (version, changelog) are in the product metadata
+  grep -q '"releases"' "$DIR/api.json" || { echo "FAIL api /entries: no product releases"; fail=1; }
   api 200 "/entries?per_page=100" entries-private -H "Authorization: Bearer $TOK"
   api 200 "/terms?per_page=100" terms
   api 200 "/taxonomies" taxonomies
@@ -117,6 +119,39 @@ if [ "$BUILDY_MANAGED" = 1 ]; then
   got=$(curl -s -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' $B/mcp \
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_entries","arguments":{"kind":"product","per_page":1}}}')
   case "$got" in *'"result"'*'product'*) echo "ok   mcp list_entries";; *) echo "FAIL mcp list_entries: ${got:0:200}"; fail=1;; esac
+  # contract 0.3.0 (buildytech/mcp v0.3.0): the served tool list, the new read routes, and the
+  # site's data through MCP with an agent token (default scopes: no orders, no tokens)
+  api 200 "/mcp-tools.json" mcp-tools
+  if [ "$(grep -o '"inputSchema"' "$DIR/api.json" | wc -l)" != 37 ]; then
+    echo "FAIL api /mcp-tools.json: not the 37 contract tools"; fail=1; fi
+  api 200 "/openapi.json" openapi
+  api 200 "/media?per_page=100" media -H "Authorization: Bearer $TOK"
+  api 200 "/settings/title" setting -H "Authorization: Bearer $ATOK"
+  api 200 "/content-types" content-types -H "Authorization: Bearer $ATOK"
+  api 200 "/revisions" revisions -H "Authorization: Bearer $ATOK"
+  api 405 "/settings/title" "" -X PUT -H "Authorization: Bearer $ATOK"
+  api 403 "/tokens" "" -H "Authorization: Bearer $ATOK"
+  mcp() { local name=$1 args=$2 want=$3 got
+    got=$(curl -s -X POST -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' $B/mcp \
+      -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$name\",\"arguments\":$args}}")
+    case "$got" in *'"result"'*$want*) echo "ok   mcp $name $args";; *) echo "FAIL mcp $name $args: ${got:0:300}"; fail=1;; esac; }
+  mcp list_entries '{"kind":"product","per_page":1}' 'product'
+  mcp list_entries '{"kind":"seller","per_page":1}' 'seller'
+  mcp list_entries '{"kind":"offer","per_page":1}' 'offer'
+  mcp list_entries '{"kind":"page","per_page":1}' 'page'
+  mcp list_terms '{"taxonomy":"category"}' 'category'
+  mcp list_comments '{}' 'total'
+  mcp list_media '{}' 'total'
+  mcp get_menu '{"id":"primary"}' 'items'
+  mcp get_settings '{}' 'locale'
+  mcp get_setting '{"key":"title"}' 'value'
+  mcp list_content_types '{}' 'data'
+  mcp get_dictionary '{}' 'locale'
+  mcp create_entry '{"kind":"page","title":"x"}' 'read_only'
+  got=$(curl -s -X POST -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' $B/mcp \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+  n=$(printf '%s' "$got" | grep -o '"inputSchema"' | wc -l)
+  if [ "$n" -ge 30 ]; then echo "ok   mcp tools/list: $n tools for an agent token"; else echo "FAIL mcp tools/list: $n tools: ${got:0:200}"; fail=1; fi
 fi
 if grep -qi 'panic' serve.log; then echo "FAIL: panic in serve.log"; fail=1; fi
 exit $fail

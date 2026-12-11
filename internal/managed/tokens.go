@@ -21,28 +21,33 @@ import (
 	"github.com/buildytech/mcp/contract"
 )
 
-// Scopes are the token scopes: the BuildY MCP contract's (github.com/buildytech/mcp) and the
-// market's own orders:read (the order routes; ui8kit/contract openapi.json lists them),
-// before tokens:write. A :write scope implies the :read scope of the same resource.
-var Scopes = withStarterScopes(contract.Must().ScopeNames())
+// Scopes are the token scopes: the BuildY MCP contract's (github.com/buildytech/mcp v0.3.0, incl.
+// types:read / types:write) and the market's own orders:read (the order routes; ui8kit/contract
+// openapi.json lists them), before tokens:write. A :write scope implies the :read scope of the
+// same resource.
+var Scopes = withMarketScopes(contract.Must().ScopeNames())
 
-// starterScopes are the scopes of market routes the MCP contract has no tool for: orders:read
+// marketScopes are the scopes of market routes the MCP contract has no tool for: orders:read
 // (GET /orders, GET /orders/{id}: customer emails are personal data, so no anonymous read).
-var starterScopes = []string{"orders:read"}
+var marketScopes = []string{"orders:read"}
 
-func withStarterScopes(names []string) []string {
-	out := slices.DeleteFunc(slices.Clone(names), func(s string) bool { return slices.Contains(starterScopes, s) })
+func withMarketScopes(names []string) []string {
+	out := slices.DeleteFunc(slices.Clone(names), func(s string) bool { return slices.Contains(marketScopes, s) })
 	at := slices.Index(out, "tokens:write")
 	if at < 0 {
 		at = len(out)
 	}
-	return slices.Insert(out, at, starterScopes...)
+	return slices.Insert(out, at, marketScopes...)
 }
 
-// AgentScopes are the scopes of a day-to-day content agent: everything but orders:read (customer
-// emails are personal data) and tokens:write (ui8kit/contract EXPLICIT_SCOPES_V1). A token reads
-// orders only when orders:read is asked for by name.
-var AgentScopes = slices.DeleteFunc(slices.Clone(Scopes), func(s string) bool { return s == "orders:read" || s == "tokens:write" })
+// ExplicitScopes are given only when asked for by name (ui8kit/contract EXPLICIT_SCOPES_V1):
+// personal data of customers (orders:read) and users (users:read; the market serves no users
+// routes) and token management. A token created without a scope list never has them.
+var ExplicitScopes = []string{"orders:read", "users:read", "tokens:write"}
+
+// AgentScopes are the scopes of a day-to-day content agent (a token created without a scope list):
+// every scope but ExplicitScopes.
+var AgentScopes = slices.DeleteFunc(slices.Clone(Scopes), func(s string) bool { return slices.Contains(ExplicitScopes, s) })
 
 const (
 	// TokenPrefix starts every secret ("bty_" + 10-char lookup prefix + "_" + secret).

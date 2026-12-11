@@ -202,6 +202,14 @@ type Dictionary struct {
 }
 
 // List is a page of records.
+// Setting is one settings row {key, value, version, updated_at} (GET /settings/{key}, get_setting).
+type Setting struct {
+	Key       string `json:"key"`
+	Value     any    `json:"value"`
+	Version   int    `json:"version"`
+	UpdatedAt string `json:"updated_at"`
+}
+
 type List[T any] struct {
 	Data    []T `json:"data"`
 	Page    int `json:"page"`
@@ -467,6 +475,25 @@ func termRefs(ctx context.Context, ids []any) (map[string][]TermRef, error) {
 
 // commerceMeta reads the typed columns of products, offers and sellers into the metadata fields
 // the codex commerce manifest declares.
+// mediaPathsOf maps media ids to their stored paths.
+func mediaPathsOf(ctx context.Context, ids []any) (map[string]string, error) {
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ID   string `db:"id"`
+		Path string `db:"path"`
+	}
+	if err := db.SelectInto(ctx, &rows, `SELECT id, path FROM media WHERE id IN (`+placeholders(len(ids))+`)`, ids...); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.ID] = r.Path
+	}
+	return out, nil
+}
+
 func commerceMeta(ctx context.Context, rows []entryRow) (map[string]map[string]any, error) {
 	byKind := map[string][]any{}
 	for _, r := range rows {
@@ -485,10 +512,55 @@ func commerceMeta(ctx context.Context, rows []entryRow) (map[string]map[string]a
 			Avg       float64 `db:"rating_avg"`
 			Count     int64   `db:"rating_count"`
 			Sales     int64   `db:"sales_count"`
+			Gallery   string  `db:"gallery"`
 		}
 		if err := db.SelectInto(ctx, &ps, `SELECT entry_id, product_type, demo_url, COALESCE(attributes, '') AS attributes, price_from,
-			price_note, affiliate_enabled, rating_avg, rating_count, sales_count FROM product_details WHERE entry_id IN (`+placeholders(len(ids))+`)`, ids...); err != nil {
+			price_note, affiliate_enabled, rating_avg, rating_count, sales_count, COALESCE(gallery, '') AS gallery
+			FROM product_details WHERE entry_id IN (`+placeholders(len(ids))+`)`, ids...); err != nil {
 			return nil, err
+		}
+		// what the product page shows besides the details: the cover, the gallery and the
+		// published releases (version, changelog, size; the files stay behind /dl)
+		covers := map[string]string{}
+		for _, r := range rows {
+			if r.Kind == "product" && r.MediaID != "" {
+				covers[r.ID] = r.MediaID
+			}
+		}
+		galleries := map[string][]string{}
+		mediaIDs := []any{}
+		for _, id := range covers {
+			mediaIDs = append(mediaIDs, id)
+		}
+		for _, p := range ps {
+			var g []string
+			if p.Gallery != "" && json.Unmarshal([]byte(p.Gallery), &g) == nil && len(g) > 0 {
+				galleries[p.ID] = g
+				for _, id := range g {
+					mediaIDs = append(mediaIDs, id)
+				}
+			}
+		}
+		paths, err := mediaPathsOf(ctx, mediaIDs)
+		if err != nil {
+			return nil, err
+		}
+		var rels []struct {
+			ProductID string `db:"product_id"`
+			Version   string `db:"version"`
+			Changelog string `db:"changelog"`
+			Size      int64  `db:"size"`
+			At        string `db:"created_at"`
+		}
+		if err := db.SelectInto(ctx, &rels, `SELECT product_id, version, COALESCE(changelog, '') AS changelog, COALESCE(size, 0) AS size,
+			COALESCE(released_at, created_at, '') AS created_at FROM product_releases WHERE status = 'published' AND product_id IN (`+
+			placeholders(len(ids))+`) ORDER BY created_at DESC, id`, ids...); err != nil {
+			return nil, err
+		}
+		releases := map[string][]map[string]any{}
+		for _, x := range rels {
+			releases[x.ProductID] = append(releases[x.ProductID], map[string]any{"version": x.Version, "changelog": x.Changelog,
+				"size": x.Size, "published_at": stampOut(x.At)})
 		}
 		for _, p := range ps {
 			m := map[string]any{"product_type": p.Type, "price_from": p.PriceFrom != 0, "affiliate_enabled": p.Aff != 0,
@@ -502,6 +574,21 @@ func commerceMeta(ctx context.Context, rows []entryRow) (map[string]map[string]a
 			var attrs any
 			if p.Attrs != "" && json.Unmarshal([]byte(p.Attrs), &attrs) == nil && attrs != nil {
 				m["attributes"] = attrs
+			}
+			if path := paths[covers[p.ID]]; path != "" {
+				m["cover_image"] = "/media/" + path
+			}
+			var gallery []string
+			for _, id := range galleries[p.ID] {
+				if path := paths[id]; path != "" {
+					gallery = append(gallery, "/media/"+path)
+				}
+			}
+			if len(gallery) > 0 {
+				m["gallery"] = gallery
+			}
+			if rs := releases[p.ID]; len(rs) > 0 {
+				m["releases"] = rs
 			}
 			out[p.ID] = m
 		}
@@ -548,9 +635,11 @@ func commerceMeta(ctx context.Context, rows []entryRow) (map[string]map[string]a
 			Bps      int64  `db:"commission_bps"`
 			Legal    string `db:"legal_ids"`
 			Tax      string `db:"tax_profile"`
+			Avatar   string `db:"avatar"`
 		}
-		if err := db.SelectInto(ctx, &ss, `SELECT id, headline, website, is_operator, commission_bps, COALESCE(legal_ids, '') AS legal_ids,
-			COALESCE(tax_profile, '') AS tax_profile FROM sellers WHERE id IN (`+placeholders(len(ids))+`)`, ids...); err != nil {
+		if err := db.SelectInto(ctx, &ss, `SELECT s.id, s.headline, s.website, s.is_operator, s.commission_bps, COALESCE(s.legal_ids, '') AS legal_ids,
+			COALESCE(s.tax_profile, '') AS tax_profile, COALESCE(m.path, '') AS avatar
+			FROM sellers s LEFT JOIN media m ON m.id = s.avatar_media_id WHERE s.id IN (`+placeholders(len(ids))+`)`, ids...); err != nil {
 			return nil, err
 		}
 		for _, s := range ss {
@@ -560,6 +649,9 @@ func commerceMeta(ctx context.Context, rows []entryRow) (map[string]map[string]a
 			}
 			if s.Website != "" {
 				m["website"] = s.Website
+			}
+			if s.Avatar != "" {
+				m["avatar_url"] = "/media/" + s.Avatar
 			}
 			for k, raw := range map[string]string{"legal_ids": s.Legal, "tax_profile": s.Tax} {
 				var v any
@@ -757,6 +849,21 @@ func (a *api) settingsOf(ctx context.Context) (Settings, error) {
 		CreatedAt: required(stamps.C, stamps.U), UpdatedAt: required(stamps.U, stamps.C)}, nil
 }
 
+// setting answers one key of the settings (title, locale, language): the market keeps them in the
+// storefront row and the server env, so there are no other keys.
+func (a *api) setting(ctx context.Context, key string) (Setting, error) {
+	st, err := a.settingsOf(ctx)
+	if err != nil {
+		return Setting{}, err
+	}
+	values := map[string]any{"title": st.Title, "site_name": st.Title, "locale": st.Locale, "language": st.Language}
+	v, ok := values[key]
+	if !ok {
+		return Setting{}, ErrNotFound
+	}
+	return Setting{Key: key, Value: v, Version: st.Version, UpdatedAt: st.UpdatedAt}, nil
+}
+
 func (a *api) listMedia(ctx context.Context, q Query) (List[Media], error) {
 	var rows []struct {
 		ID        string `db:"id"`
@@ -929,6 +1036,9 @@ var errReadOnly = &Problem{Status: http.StatusMethodNotAllowed, Code: "read_only
 	Message: "the market's managed API is read only: edit content in the admin panel or the cabinets"}
 
 func readOnly(*web.Request) *web.Response { return answer(nil, errReadOnly) }
+
+// errNoGraph answers GET /graph and get_graph: the market serves no content graph.
+var errNoGraph = &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Message: "the market serves no content graph"}
 
 func notFound() *web.Response {
 	return web.JSON(problem{Error: "not_found", Message: "no such record"}).WithStatus(http.StatusNotFound)

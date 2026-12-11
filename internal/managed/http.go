@@ -37,7 +37,28 @@ func (a *api) menus(r *web.Request) *web.Response {
 }
 func (a *api) menu(r *web.Request) *web.Response     { return answer(a.getMenu(r, r.PathValue("id"))) }
 func (a *api) settings(r *web.Request) *web.Response { return answer(a.settingsOf(r)) }
-func (a *api) media(r *web.Request) *web.Response    { return answer(a.listMedia(r, queryOf(r))) }
+func (a *api) settingKey(r *web.Request) *web.Response {
+	return answer(a.setting(r, r.PathValue("key")))
+}
+
+// contentTypes: the market has no runtime content types (fixed kinds), so the list is empty.
+func (a *api) contentTypes(*web.Request) *web.Response {
+	return web.JSON(map[string]any{"data": []any{}})
+}
+func (a *api) contentType(*web.Request) *web.Response { return notFound() }
+
+// revisions: the market keeps no content revisions.
+func (a *api) revisions(r *web.Request) *web.Response {
+	return web.JSON(pageOf(queryOf(r), []map[string]any{}))
+}
+func (a *api) revision(*web.Request) *web.Response { return notFound() }
+func (a *api) graph(*web.Request) *web.Response    { return answer(nil, errNoGraph) }
+
+// mcpTools is the vendored ui8kit/contract mcp-tools.json: the tools POST /mcp implements.
+func (a *api) mcpTools(*web.Request) *web.Response {
+	return web.JSON(json.RawMessage(mcpToolsJSON)).WithHeader("Cache-Control", "public, max-age=300")
+}
+func (a *api) media(r *web.Request) *web.Response { return answer(a.listMedia(r, queryOf(r))) }
 func (a *api) orders(r *web.Request) *web.Response {
 	return answer(a.listOrders(r, queryOf(r)))
 }
@@ -136,10 +157,10 @@ func (a *api) openapi(r *web.Request) *web.Response {
 			"data": map[string]any{"type": "array", "items": ref(name)}, "page": map[string]any{"type": "integer"},
 			"per_page": map[string]any{"type": "integer"}, "total": map[string]any{"type": "integer"}}}
 	}
-	get := func(summary, scope string, body map[string]any, path bool) map[string]any {
+	get := func(summary, scope string, body map[string]any, param string) map[string]any {
 		ps := []map[string]any{}
-		if path {
-			ps = append(ps, map[string]any{"name": "id", "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
+		if param != "" {
+			ps = append(ps, map[string]any{"name": param, "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
 		}
 		op := map[string]any{"summary": summary, "parameters": ps, "responses": map[string]any{
 			"200": map[string]any{"description": "OK", "content": map[string]any{"application/json": map[string]any{"schema": body}}},
@@ -153,18 +174,27 @@ func (a *api) openapi(r *web.Request) *web.Response {
 		"openapi": "3.1.0",
 		"info": map[string]any{"title": "Market managed API", "version": cmpStr(a.site.Version, "0.0.0"),
 			"description": "Codex " + CodexVersion + " records of this market (read only). Without a token: published content only; " +
-				"orders need a token with orders:read. Full document: https://github.com/ui8kit/contract/blob/main/api/openapi.json"},
+				"orders need a token with orders:read (never in the default agent scopes). Write routes answer 405 read_only. Full document: https://github.com/ui8kit/contract/blob/main/api/openapi.json"},
 		"servers": []map[string]any{{"url": Prefix}},
 		"paths": map[string]any{
-			"/entries":      get("List entries", "", list("entry"), false),
-			"/entries/{id}": get("Get an entry", "", ref("entry"), true),
-			"/terms":        get("List terms", "", list("term"), false),
-			"/terms/{id}":   get("Get a term", "", ref("term"), true),
-			"/comments":     get("List comments", "", list("comment"), false),
-			"/menus/{id}":   get("Get a menu", "", ref("menu"), true),
-			"/settings":     get("Get the settings", "", ref("settings"), false),
-			"/orders":       get("List orders", "orders:read", list("order"), false),
-			"/orders/{id}":  get("Get an order (id or number)", "orders:read", ref("order"), true),
+			"/entries":        get("List entries", "", list("entry"), ""),
+			"/entries/{id}":   get("Get an entry", "", ref("entry"), "id"),
+			"/terms":          get("List terms", "", list("term"), ""),
+			"/terms/{id}":     get("Get a term", "", ref("term"), "id"),
+			"/comments":       get("List comments", "", list("comment"), ""),
+			"/menus/{id}":     get("Get a menu", "", ref("menu"), "id"),
+			"/settings":       get("Get the settings", "", ref("settings"), ""),
+			"/settings/{key}": get("Get one setting (title, locale, language)", "settings:read", map[string]any{"type": "object"}, "key"),
+			"/taxonomies":     get("List taxonomies", "", map[string]any{"type": "object"}, ""),
+			"/menus":          get("List menus", "", map[string]any{"type": "object"}, ""),
+			"/media":          get("List media", "entries:read", list("media"), ""),
+			"/dictionary":     get("Get the UI dictionary", "", map[string]any{"type": "object"}, ""),
+			"/manifest":       get("Get the manifest", "", map[string]any{"type": "object"}, ""),
+			"/mcp-tools.json": get("The MCP tools of POST /mcp (ui8kit/contract mcp-tools.json)", "", map[string]any{"type": "object"}, ""),
+			"/content-types":  get("List runtime content types (none on the market)", "types:read", map[string]any{"type": "object"}, ""),
+			"/revisions":      get("List revisions (none on the market)", "revisions:read", map[string]any{"type": "object"}, ""),
+			"/orders":         get("List orders", "orders:read", list("order"), ""),
+			"/orders/{id}":    get("Get an order (id or number)", "orders:read", ref("order"), "id"),
 		},
 		"components": map[string]any{"securitySchemes": map[string]any{"bearer": map[string]any{"type": "http", "scheme": "bearer"}}},
 	}

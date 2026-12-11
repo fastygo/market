@@ -1,6 +1,6 @@
 // Package managed is the BuildY managed API of the Laravel Go market (ADR-0040 phase 2): the
 // contract REST API under /api/v1 (ui8kit/contract api/openapi.json, profile managed/v1) and the
-// MCP endpoint /mcp (github.com/buildytech/mcp v0.1.0), ported from fastygo/laravel-starter
+// MCP endpoint /mcp (github.com/buildytech/mcp v0.3.0), ported from fastygo/laravel-starter
 // internal/managed. The starter adapts its posts and pages onto Codex records; the market stores
 // Codex v0.4 entries, terms and comments already, so the adapter here only reads them, plus the
 // orders (contract order.schema.json) behind the orders:read scope.
@@ -92,7 +92,14 @@ func (a *api) routes(route *routing.Router) {
 	route.Get("/comments/{id}", auth(a.comment)).Name("api.comments.show")
 	route.Get("/menus", auth(a.menus)).Name("api.menus")
 	route.Get("/menus/{id}", auth(a.menu)).Name("api.menus.show")
+	route.Get("/mcp-tools.json", auth(a.mcpTools)).Name("api.mcp_tools")
 	route.Get("/settings", auth(a.settings)).Name("api.settings")
+	route.Get("/settings/{key}", require("settings:read", a.settingKey)).Name("api.settings.key")
+	route.Get("/content-types", require("types:read", a.contentTypes)).Name("api.content-types")
+	route.Get("/content-types/{id}", require("types:read", a.contentType)).Name("api.content-types.show")
+	route.Get("/revisions", require("revisions:read", a.revisions)).Name("api.revisions")
+	route.Get("/revisions/{id}", require("revisions:read", a.revision)).Name("api.revisions.show")
+	route.Get("/graph", require("graph:read", a.graph)).Name("api.graph")
 	route.Get("/media", require("entries:read", a.media)).Name("api.media")
 	route.Get("/orders", require("orders:read", a.orders)).Name("api.orders")
 	route.Get("/orders/{id}", require("orders:read", a.order)).Name("api.orders.show")
@@ -107,7 +114,10 @@ func (a *api) routes(route *routing.Router) {
 		{"POST", "/terms", "terms:write"}, {"PUT", "/terms/{id}", "terms:write"}, {"DELETE", "/terms/{id}", "terms:write"},
 		{"POST", "/comments", "comments:write"}, {"PUT", "/comments/{id}", "comments:write"},
 		{"DELETE", "/comments/{id}", "comments:write"}, {"PUT", "/menus/{id}", "menus:write"},
-		{"PUT", "/settings", "settings:write"}, {"POST", "/media", "media:write"}, {"DELETE", "/media/{id}", "media:write"},
+		{"PUT", "/settings", "settings:write"}, {"PUT", "/settings/{key}", "settings:write"},
+		{"POST", "/media", "media:write"}, {"DELETE", "/media/{id}", "media:write"},
+		{"POST", "/content-types", "types:write"}, {"PUT", "/content-types/{id}", "types:write"},
+		{"DELETE", "/content-types/{id}", "types:write"}, {"POST", "/revisions/{id}/restore", "entries:write"},
 	} {
 		h := require(w.scope, readOnly)
 		switch w.method {

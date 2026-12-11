@@ -1,0 +1,989 @@
+{
+  "$schema": "https://schema.buildy.tw/mcp-tools.schema.json",
+  "version": "0.3.0",
+  "server": {
+    "name": "buildy-site",
+    "path": "/mcp",
+    "protocolVersions": [
+      "2025-06-18",
+      "2025-03-26",
+      "2024-11-05"
+    ],
+    "maxBodyBytes": 10485760,
+    "instructions": "This is the content of one website (BuildY managed mode, Codex v0.4.0 records). Read with list_entries / get_entry before you change anything; content is Markdown. For images: upload_media (PNG, JPEG or WebP, base64) answers a /media/... URL; put it in content as ![alt](url) or in metadata.cover_image. Every save bumps the entry's version and keeps a revision (list_revisions). New entries are drafts unless you set status: published."
+  },
+  "scopes": [
+    {
+      "name": "entries:read",
+      "description": "Read drafts and archived entries and the media list (published entries need no scope)."
+    },
+    {
+      "name": "entries:write",
+      "description": "Create, update and delete entries (implies entries:read)."
+    },
+    {
+      "name": "terms:read",
+      "description": "Read categories and tags (the tools that list them need no scope; reserved for scoped reads)."
+    },
+    {
+      "name": "terms:write",
+      "description": "Create, update and delete categories and tags (implies terms:read)."
+    },
+    {
+      "name": "comments:read",
+      "description": "Read comments in every status: approved, hold, spam (approved ones need no scope)."
+    },
+    {
+      "name": "comments:write",
+      "description": "Moderate, edit and delete comments (implies comments:read)."
+    },
+    {
+      "name": "menus:read",
+      "description": "Read menus (the menu tools need no scope; reserved for scoped reads)."
+    },
+    {
+      "name": "menus:write",
+      "description": "Set the primary menu (implies menus:read)."
+    },
+    {
+      "name": "settings:read",
+      "description": "Read site settings (the settings tool needs no scope; reserved for scoped reads)."
+    },
+    {
+      "name": "settings:write",
+      "description": "Change site settings (implies settings:read)."
+    },
+    {
+      "name": "media:write",
+      "description": "Upload images to the site's media folder."
+    },
+    {
+      "name": "graph:read",
+      "description": "Read the site graph (routes, records and their links)."
+    },
+    {
+      "name": "revisions:read",
+      "description": "Read entry revisions (one snapshot per save)."
+    },
+    {
+      "name": "types:read",
+      "description": "Read the runtime content types and their fields."
+    },
+    {
+      "name": "types:write",
+      "description": "Create, change and delete runtime content types (implies types:read); deleting a type deletes its records."
+    },
+    {
+      "name": "tokens:write",
+      "description": "List, issue and revoke API tokens. Never part of a preset: an agent does not mint tokens."
+    }
+  ],
+  "presets": [
+    {
+      "id": "recommended",
+      "title": "Recommended",
+      "default": true,
+      "description": "A day-to-day content agent: reads everything, writes entries (posts, pages) and uploads images. Site structure (categories and tags, the menu, settings) and comment moderation stay with the owner.",
+      "scopes": [
+        "entries:write",
+        "media:write",
+        "terms:read",
+        "comments:read",
+        "menus:read",
+        "settings:read",
+        "revisions:read",
+        "graph:read"
+      ]
+    },
+    {
+      "id": "read",
+      "title": "Read only",
+      "default": false,
+      "description": "Reads everything an agent may see, changes nothing.",
+      "scopes": [
+        "entries:read",
+        "terms:read",
+        "comments:read",
+        "menus:read",
+        "settings:read",
+        "graph:read",
+        "revisions:read"
+      ]
+    },
+    {
+      "id": "editor",
+      "title": "Full editor",
+      "default": false,
+      "description": "Every content tool: entries, media, categories and tags, comments, the menu, settings and the runtime content types (everything but tokens:write).",
+      "scopes": [
+        "entries:write",
+        "terms:write",
+        "comments:write",
+        "menus:write",
+        "settings:write",
+        "media:write",
+        "graph:read",
+        "revisions:read",
+        "types:write"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "manifest",
+      "title": "Site manifest",
+      "task": "Which kinds exist and which fields and metadata keys each one takes",
+      "description": "The record types this site serves (entry kinds, fields, taxonomies).",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_entries",
+      "title": "List entries",
+      "task": "Find records (filter by kind, status, q; never guess an id)",
+      "description": "Entries (posts, pages, services, cases, content types), newest first. With entries:read: drafts too. Filters: kind, status, q (title).",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "post, page, service, case or a content type"
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page, from 1"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Records per page, at most 100 (default 50)"
+          },
+          "q": {
+            "type": "string",
+            "description": "Title contains"
+          },
+          "status": {
+            "type": "string",
+            "description": "draft, published, archived"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_entry",
+      "title": "Get an entry",
+      "task": "Read one record: full Markdown and its version",
+      "description": "One entry with its Markdown content and version.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Entry id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_entry",
+      "title": "Create an entry",
+      "task": "Add a record (a draft unless you set status published)",
+      "description": "Create an entry: kind and title are required; content is Markdown (embed images uploaded with upload_media as ![alt](/media/...)). Status defaults to draft.",
+      "scope": "entries:write",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "object",
+            "description": "Contract entry fields to set (https://schema.buildy.tw/entry.schema.json): title, slug, status (draft|published|archived for posts), content (Markdown), excerpt, published_at (RFC 3339), pinned, order, terms [{taxonomy: category|tag, term_id}], metadata {key: {value}} with the keys the manifest declares for the kind (resources[].record.metadata, e.g. cover_image: {value: \"/media/...\"}). Only the fields you send change."
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_entry",
+      "title": "Update an entry",
+      "task": "Change the fields you send; the others stay",
+      "description": "Change the fields you send (the others stay). The save bumps the version and keeps a revision; the last save wins unless the site enforces versions (then a stale version is a conflict with a diff: read the entry again, merge, retry).",
+      "scope": "entries:write",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "object",
+            "description": "Contract entry fields to set (https://schema.buildy.tw/entry.schema.json): title, slug, status (draft|published|archived for posts), content (Markdown), excerpt, published_at (RFC 3339), pinned, order, terms [{taxonomy: category|tag, term_id}], metadata {key: {value}} with the keys the manifest declares for the kind (resources[].record.metadata, e.g. cover_image: {value: \"/media/...\"}). Only the fields you send change."
+          },
+          "id": {
+            "type": "string",
+            "description": "Entry id"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version you read (checked only when the site enforces versions)"
+          }
+        },
+        "required": [
+          "id",
+          "entry"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_entry",
+      "title": "Delete an entry",
+      "task": "Remove a record (its last snapshot stays in the revisions)",
+      "description": "Delete an entry (its last snapshot stays in the revisions).",
+      "scope": "entries:write",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Entry id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "upload_media",
+      "title": "Upload an image",
+      "task": "Add a PNG, JPEG or WebP image",
+      "description": "Store a PNG, JPEG or WebP image (base64, at most 5 MB) in the site's media folder. Answers its public URL and a Markdown snippet to put in an entry's content or metadata.cover_image.",
+      "scope": "media:write",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alt": {
+            "type": "string",
+            "description": "Alternative text"
+          },
+          "data": {
+            "type": "string",
+            "description": "The image bytes, base64 (a data: URL works too)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "Original file name, e.g. cover.png"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_media",
+      "title": "List images",
+      "task": "Find an image that is already on the site",
+      "description": "The uploaded images, newest first (q: file name or alt contains), with their /media/... URL and Markdown snippet.",
+      "scope": "entries:read",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "Page, from 1"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Records per page, at most 100 (default 50)"
+          },
+          "q": {
+            "type": "string",
+            "description": "File name or alt contains"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_terms",
+      "title": "List terms",
+      "task": "Find categories and tags",
+      "description": "Categories and tags (filter: taxonomy = category or tag).",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "Page, from 1"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Records per page, at most 100 (default 50)"
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "category or tag"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_term",
+      "title": "Get a term",
+      "task": "Read one category or tag",
+      "description": "One category or tag.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Term id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_taxonomies",
+      "title": "List taxonomies",
+      "task": "See the taxonomies with their terms",
+      "description": "The taxonomies with their terms.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_term",
+      "title": "Create a term",
+      "task": "Add a category or tag",
+      "description": "Create a category or tag: {taxonomy_id: category|tag, name, slug?, description?}.",
+      "scope": "terms:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_term",
+      "title": "Update a term",
+      "task": "Rename a category or tag",
+      "description": "Change a term's name, slug or description.",
+      "scope": "terms:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Term id"
+          },
+          "term": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "term"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_term",
+      "title": "Delete a term",
+      "task": "Remove a category or tag",
+      "description": "Delete a category or tag.",
+      "scope": "terms:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Term id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_comments",
+      "title": "List comments",
+      "task": "Read the comments on a post",
+      "description": "Comments (approved; with comments:read every status: hold, spam). Filters: entry_id, status.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "description": "Entry id"
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page, from 1"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Records per page, at most 100 (default 50)"
+          },
+          "status": {
+            "type": "string",
+            "description": "approved, hold or spam"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_comment",
+      "title": "Get a comment",
+      "task": "Read one comment",
+      "description": "One comment.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_comment",
+      "title": "Add a comment",
+      "task": "Reply as the site owner (approved at once)",
+      "description": "Add a comment to a post as the site owner: it is approved at once (the public form's comments wait for moderation). Text of 2 to 2000 characters, stored trimmed and shown escaped; author_name defaults to the site name.",
+      "scope": "comments:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "description": "The post's id"
+          },
+          "content": {
+            "type": "string",
+            "description": "The comment text (plain text, 2 to 2000 characters)"
+          },
+          "author_name": {
+            "type": "string",
+            "description": "Shown author, at most 80 characters (default: the site name)"
+          }
+        },
+        "required": [
+          "entry_id",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_comment",
+      "title": "Moderate a comment",
+      "task": "Approve, hold, mark spam or edit a comment",
+      "description": "Set a comment's status (approved, hold, spam) or content.",
+      "scope": "comments:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          }
+        },
+        "required": [
+          "id",
+          "comment"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_comment",
+      "title": "Delete a comment",
+      "task": "Remove a comment",
+      "description": "Delete a comment.",
+      "scope": "comments:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_menus",
+      "title": "List menus",
+      "task": "See which pages the primary menu shows",
+      "description": "The site's menus (primary: published pages shown in the navigation).",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_menu",
+      "title": "Get a menu",
+      "task": "Read the primary menu",
+      "description": "One menu (primary).",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "primary"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_menu",
+      "title": "Update a menu",
+      "task": "Reorder the primary menu (pages only)",
+      "description": "Set the primary menu: {items: [{target: {kind: page, id}}]} in order.",
+      "scope": "menus:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "primary"
+          },
+          "menu": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "menu"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_settings",
+      "title": "Site settings",
+      "task": "Site title, description and language",
+      "description": "Title, description and language.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_settings",
+      "title": "Update settings",
+      "task": "Change the site description",
+      "description": "Set the site description.",
+      "scope": "settings:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_dictionary",
+      "title": "Dictionary",
+      "task": "Read the interface strings (read only)",
+      "description": "The site's interface strings (resources/lang/<locale>.json: navigation, buttons, form labels) for its locale. Read only: UI copy is edited in the site's code, not through the API.",
+      "scope": "",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "description": "BCP 47 tag"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_revisions",
+      "title": "List revisions",
+      "task": "See who changed a record and when",
+      "description": "Entry snapshots, newest first: one per save from any source (API, MCP, Studio, the built-in agent, the site admin).",
+      "scope": "revisions:read",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "description": "Entry id"
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page, from 1"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Records per page, at most 100 (default 50)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_revision",
+      "title": "Get a revision",
+      "task": "Read an old snapshot of a record",
+      "description": "One revision with its entry snapshot.",
+      "scope": "revisions:read",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Revision id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_graph",
+      "title": "Site graph",
+      "task": "Find orphans, unlinked pages and where a new page fits",
+      "description": "The site's routes, record types, entries and terms as nodes, and how they connect (parent, type, menu, category, tag, internal link) as edges. Use it to find orphans, pages without links, or where a new article fits.",
+      "scope": "graph:read",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_content_types",
+      "title": "List content types",
+      "task": "See which runtime content types exist and their fields",
+      "description": "The runtime content types (made in /admin/types or with create_content_type) with their fields and record counts. Their records are entries of kind = slug with metadata {\"field:<name>\": {value}}.",
+      "scope": "types:read",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_content_type",
+      "title": "Get a content type",
+      "task": "Read one content type's fields before writing its records",
+      "description": "One runtime content type by id or slug.",
+      "scope": "types:read",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Content type id or slug"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_content_type",
+      "title": "Create a content type",
+      "task": "Add a new kind of record with its own fields",
+      "description": "Create a runtime content type. The slug becomes the entry kind of its records; it starts with a letter and is not a built-in kind, a table or a panel page.",
+      "scope": "types:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name"
+          },
+          "slug": {
+            "type": "string",
+            "description": "Lowercase words joined by dashes"
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "description": "Lucide icon name"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Fields [{name, label, type, required, options, relation, help}] (https://schema.buildy.tw/content-type.schema.json); type is one of text, email, url, textarea, markdown, number, money, select, relation, relation_many, boolean, date, datetime, image, file, slug, json, color",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_content_type",
+      "title": "Update a content type",
+      "task": "Rename a type or change its fields",
+      "description": "Change the keys you send; fields replaces the whole list. Records keep their documents.",
+      "scope": "types:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Content type id or slug"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Fields [{name, label, type, required, options, relation, help}] (https://schema.buildy.tw/content-type.schema.json); type is one of text, email, url, textarea, markdown, number, money, select, relation, relation_many, boolean, date, datetime, image, file, slug, json, color",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_content_type",
+      "title": "Delete a content type",
+      "task": "Remove a type and all its records",
+      "description": "Delete a runtime content type and its records (each record's last snapshot stays as a revision).",
+      "scope": "types:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Content type id or slug"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restore_revision",
+      "title": "Restore a revision",
+      "task": "Undo changes: put an entry back to an old snapshot",
+      "description": "Put the entry back to this revision's snapshot as a new version (reason restored); a deleted entry is re-created with its id.",
+      "scope": "entries:write",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Revision id"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The entry version you read (checked only when the site enforces versions)"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_media",
+      "title": "Delete a media file",
+      "task": "Remove an uploaded image",
+      "description": "Delete an uploaded file and its row. Links to it in entries are not changed: update those entries first.",
+      "scope": "media:write",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Media id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_setting",
+      "title": "Get a setting",
+      "task": "Read one settings value by key",
+      "description": "One settings row {key, value, version, updated_at}.",
+      "scope": "settings:read",
+      "recommended": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Settings key, ^[a-z][a-z0-9_]{0,79}$"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_setting",
+      "title": "Set a setting",
+      "task": "Change one settings value by key",
+      "description": "Set one settings row (created when missing); value is a string, number or boolean, null clears. title and site_name are refused (the title is SITE_NAME).",
+      "scope": "settings:write",
+      "recommended": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Settings key"
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "source": {
+    "repo": "https://github.com/buildytech/mcp",
+    "tag": "v0.3.0",
+    "commit": "baba47d55cbaf2b08f5eb6676744cc4c7596ff4f"
+  }
+}

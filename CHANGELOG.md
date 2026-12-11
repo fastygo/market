@@ -14,6 +14,18 @@
   `MARKET_SMTP_HOST` (the PocketBase admin SMTP settings no longer exist).
 
 ### Changed
+- Managed API and MCP: `github.com/buildytech/mcp` v0.1.0 → v0.3.0 (37 tools). The nine new tools
+  are served (`list_content_types` empty, `get_content_type` 404, `get_setting` for title, locale,
+  language; the write tools answer `read_only`), with `GET /settings/{key}`, `/content-types`,
+  `/revisions`, `/graph` (501) and `GET /mcp-tools.json` (vendored ui8kit/contract `a929cbc`).
+  Scopes add `types:read` / `types:write`; `ExplicitScopes` (`orders:read`, `users:read`,
+  `tokens:write`) are never in the default agent scopes; `users:read` is refused (no users routes).
+  Product entries carry `cover_image`, `gallery` and the published `releases`; sellers `avatar_url`.
+  Coverage table: `docs/managed.md`.
+- The admin panel is optional: `go build -tags headless ./cmd/market` leaves out `internal/admin`,
+  `internal/marketadmin`, the first-admin seeder and `admin:user`; storefront, checkout, cabinets,
+  `/dl`, the managed API and MCP stay. Shared upload routes moved to `internal/uploads`; the token
+  store no longer uses admin helpers. CI builds, tests and smokes both variants.
 - Managed API (`internal/managed`, Laravel Go build only): `orders:read` is never given to a token
   created without a scope list (`AgentScopes`, `managed:token-create` without `--scopes`), so an
   agent token cannot read customer emails; name `orders:read` to read orders (ui8kit/contract

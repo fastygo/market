@@ -1,6 +1,7 @@
 package managed
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -28,8 +29,61 @@ func TestScopesAddOrdersRead(t *testing.T) {
 	if _, err := NormalizeScopes([]string{"orders:read", "entries:read"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NormalizeScopes([]string{"types:write"}); err == nil {
-		t.Fatal("types:write is a starter scope, not the market's")
+	// contract 0.3.0 scopes (buildytech/mcp v0.3.0)
+	if _, err := NormalizeScopes([]string{"types:read", "types:write"}); err != nil {
+		t.Fatal(err)
+	}
+	// users:read is explicit in the contract but the market serves no users routes
+	if _, err := NormalizeScopes([]string{"users:read"}); err == nil {
+		t.Fatal("users:read: the market serves no users routes")
+	}
+	for _, s := range ExplicitScopes {
+		if slices.Contains(AgentScopes, s) {
+			t.Fatalf("explicit scope %s in the default agent scopes %v", s, AgentScopes)
+		}
+	}
+}
+
+// TestVendoredToolsMatchMCP: /api/v1/mcp-tools.json (ui8kit/contract) and the go.mod pin of
+// github.com/buildytech/mcp name the same tools and scopes.
+func TestVendoredToolsMatchMCP(t *testing.T) {
+	var doc struct {
+		Version string `json:"version"`
+		Source  struct {
+			Tag string `json:"tag"`
+		} `json:"source"`
+		Scopes []struct {
+			Name string `json:"name"`
+		} `json:"scopes"`
+		Tools []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
+		Proposed any `json:"proposed"`
+	}
+	if err := json.Unmarshal(mcpToolsJSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	c := contract.Must()
+	if doc.Version != c.Version || doc.Source.Tag != "v"+c.Version {
+		t.Fatalf("vendored mcp-tools.json %s (tag %s) != buildytech/mcp %s", doc.Version, doc.Source.Tag, c.Version)
+	}
+	if doc.Proposed != nil {
+		t.Fatal("the served file carries no proposed tools")
+	}
+	var names []string
+	for _, tool := range doc.Tools {
+		names = append(names, tool.Name)
+		if _, ok := handlers[tool.Name]; !ok {
+			t.Errorf("no handler for the served tool %s", tool.Name)
+		}
+	}
+	if len(names) != len(c.Tools) {
+		t.Fatalf("vendored %d tools, buildytech/mcp %d", len(names), len(c.Tools))
+	}
+	for _, s := range doc.Scopes {
+		if !slices.Contains(Scopes, s.Name) {
+			t.Errorf("served scope %s is not a market scope", s.Name)
+		}
 	}
 }
 
