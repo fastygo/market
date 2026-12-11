@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.0 (2026-12-11)
+
+First tagged release: one Laravel Go binary `market` (PocketBase removed), optional admin
+(`-tags headless`), managed API and MCP on buildytech/mcp v0.3.0.
+
 ### Breaking
 - PocketBase is gone (ADR-0040 phase 3): the PocketBase binary, `internal/platform/pb`,
   `internal/migrations`, `internal/crmhost`, `internal/mail/pbmail`, `metrics/dbxmetrics`,
