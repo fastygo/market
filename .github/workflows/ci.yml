@@ -87,10 +87,6 @@ jobs:
           HEADLESS: ${{ matrix.mode == 'headless' && '1' || '' }}
           SMOKE_PORT: "18094"
         run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
-      - name: Import rehearsal (money data from PocketBase into SQLite and PostgreSQL, pb:verify, cabinets, /dl, rollback)
-        env:
-          REHEARSE_PG_URL: postgres://market:market@127.0.0.1:5432
-        run: scripts/rehearse-import.sh ./market ./market-lgo "$RUNNER_TEMP/rehearse"
 
   postgres:
     name: PostgreSQL (Go tests, fresh smoke, pb:import)
@@ -140,6 +136,10 @@ jobs:
           DB_CONNECTION: postgres
           DATABASE_URL: postgres://market:market@127.0.0.1:5432/market?sslmode=disable
         run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
+      - name: Import rehearsal (money data from PocketBase into SQLite and PostgreSQL, pb:verify, cabinets, /dl, rollback)
+        env:
+          REHEARSE_PG_URL: postgres://market:market@127.0.0.1:5432
+        run: scripts/rehearse-import.sh ./market ./market-lgo "$RUNNER_TEMP/rehearse"
 
   windows:
     name: Windows build + smoke (market-lgo)
