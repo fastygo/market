@@ -49,6 +49,8 @@ type Product struct {
 	Rating      float64
 	RatingCount int
 	PublishedAt time.Time
+	// UpdatedAt is the entry's last change (sitemap lastmod).
+	UpdatedAt time.Time
 	// OnSale is false while the item only accepts price freezes
 	// (ADR-0037); IntroUntil is when the intro price ends.
 	OnSale     bool

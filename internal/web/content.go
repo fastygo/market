@@ -26,26 +26,27 @@ func (h *Handler) mountContent(m *http.ServeMux) {
 	m.HandleFunc("GET /collections/{slug}", h.collection)
 }
 
-func (h *Handler) contentLocs(ctx context.Context) []string {
+// contentLocs lists the editorial URLs of the sitemap with their last change when known.
+func (h *Handler) contentLocs(ctx context.Context) []sitemapLoc {
 	if h.Editorial == nil {
 		return nil
 	}
-	locs := []string{"/blog", "/collections"}
+	locs := []sitemapLoc{{path: "/blog"}, {path: "/collections"}}
 	if as, err := h.Editorial.PublishedArticles(ctx, 500); err == nil {
 		for _, a := range as {
-			locs = append(locs, "/blog/"+a.Slug)
+			locs = append(locs, sitemapLoc{path: "/blog/" + a.Slug, mod: latest(a.Updated, a.PublishedAt)})
 		}
 	}
 	if ps, err := h.Editorial.Pages(ctx); err == nil {
 		for _, p := range ps {
 			if p.Status == "published" {
-				locs = append(locs, "/pages/"+p.Slug)
+				locs = append(locs, sitemapLoc{path: "/pages/" + p.Slug, mod: p.Updated})
 			}
 		}
 	}
 	if cs, err := h.Editorial.PublishedCollections(ctx); err == nil {
 		for _, c := range cs {
-			locs = append(locs, "/collections/"+c.Slug)
+			locs = append(locs, sitemapLoc{path: "/collections/" + c.Slug})
 		}
 	}
 	return locs

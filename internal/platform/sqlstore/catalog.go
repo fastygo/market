@@ -51,6 +51,7 @@ type productRow struct {
 	RatingAvg       float64 `db:"rating_avg"`
 	RatingCount     int     `db:"rating_count"`
 	PublishedAt     string  `db:"published_at"`
+	UpdatedAt       string  `db:"updated_at"`
 	SaleMode        string  `db:"sale_mode"`
 	IntroUntil      string  `db:"intro_until"`
 	Affiliate       bool    `db:"affiliate_enabled"`
@@ -71,7 +72,7 @@ SELECT e.id, e.slug, e.title, e.excerpt, e.content AS description, e.content_htm
        COALESCE(t.slug, '') AS cat_slug, COALESCE(t.name, '') AS cat_title,
        s.display_name AS seller_name, s.slug AS seller_slug,
        COALESCE(d.attributes, '') AS attributes, d.rating_avg, d.rating_count,
-       COALESCE(e.published_at, '') AS published_at, d.sale_mode, COALESCE(d.intro_until, '') AS intro_until,
+       COALESCE(e.published_at, '') AS published_at, COALESCE(e.updated_at, '') AS updated_at, d.sale_mode, COALESCE(d.intro_until, '') AS intro_until,
        d.affiliate_enabled, d.price_from, d.price_note, COALESCE(d.gallery, '') AS gallery,
        ` + minPrice + ` AS price_minor
 FROM entries e
@@ -119,6 +120,7 @@ func (r productRow) toDomain(currency string, c *Catalog) catalog.Product {
 	}
 	p.Rating, p.RatingCount = r.RatingAvg, r.RatingCount
 	p.PublishedAt = codexmap.ParseTime(r.PublishedAt)
+	p.UpdatedAt = codexmap.ParseTime(r.UpdatedAt)
 	return p
 }
 

@@ -18,8 +18,13 @@ func TestRobotsSitemapFavicon(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Sitemap: https://market.example.com/sitemap.xml") {
 		t.Fatalf("robots: %d %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Disallow: /_/") {
-		t.Fatal("robots should disallow the admin UI")
+	for _, d := range []string{"Disallow: /admin\n", "Disallow: /api/\n", "Disallow: /mcp\n", "Disallow: /account\n", "Disallow: /dl/\n"} {
+		if !strings.Contains(rec.Body.String(), d) {
+			t.Fatalf("robots misses %q: %s", d, rec.Body.String())
+		}
+	}
+	if strings.Contains(rec.Body.String(), "/_/") {
+		t.Fatal("robots still lists the PocketBase admin path")
 	}
 	rec = get(h, "/sitemap.xml")
 	body := rec.Body.String()

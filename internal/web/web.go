@@ -513,9 +513,17 @@ func (h *Handler) author(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, http.StatusOK, screens.AuthorPage(s, a, ps))
 }
 
+// robotsDisallow are the paths crawlers skip: cabinets, checkout, downloads, the admin panel, the
+// managed API and MCP (token only) and the payment webhooks.
+var robotsDisallow = []string{"/account", "/checkout", "/seller", "/studio", "/partner", "/editor",
+	"/freeze", "/dl/", "/files/", "/admin", "/api/", "/mcp", "/webhooks/"}
+
 func (h *Handler) robots(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
-	b.WriteString("User-agent: *\nAllow: /\nDisallow: /account\nDisallow: /checkout\nDisallow: /seller\nDisallow: /studio\nDisallow: /partner\nDisallow: /editor\nDisallow: /_/\n")
+	b.WriteString("User-agent: *\nAllow: /\n")
+	for _, p := range robotsDisallow {
+		b.WriteString("Disallow: " + p + "\n")
+	}
 	if u := strings.TrimRight(h.BaseURL, "/"); u != "" {
 		b.WriteString("Sitemap: " + u + "/sitemap.xml\n")
 	}
@@ -527,6 +535,23 @@ func (h *Handler) robots(w http.ResponseWriter, r *http.Request) {
 type sitemapURL struct {
 	XMLName xml.Name `xml:"url"`
 	Loc     string   `xml:"loc"`
+	LastMod string   `xml:"lastmod,omitempty"`
+}
+
+// sitemapLoc is one sitemap path and its last change (zero: no lastmod).
+type sitemapLoc struct {
+	path string
+	mod  time.Time
+}
+
+func latest(ts ...time.Time) time.Time {
+	var t time.Time
+	for _, x := range ts {
+		if x.After(t) {
+			t = x
+		}
+	}
+	return t
 }
 
 func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
@@ -539,32 +564,48 @@ func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
 		base = scheme + "://" + r.Host
 	}
 	s, sf, err := h.shell(r.Context(), "", "")
-	locs := []string{"/", "/catalog"}
+	locs := []sitemapLoc{{path: "/"}, {path: "/catalog"}}
 	locs = append(locs, h.contentLocs(r.Context())...)
 	if err == nil {
 		for _, c := range s.Categories {
 			if c.Slug != "" {
-				locs = append(locs, "/catalog/"+c.Slug)
+				locs = append(locs, sitemapLoc{path: "/catalog/" + c.Slug})
 			}
 		}
 		ps, err := h.Catalog.Products(r.Context(), sf.Currency, catalog.Filter{Limit: 5000})
 		if err == nil {
+			authors := map[string]time.Time{}
+			var order []string
+			var newest time.Time
 			for _, p := range ps {
-				locs = append(locs, "/products/"+p.Slug)
+				mod := latest(p.UpdatedAt, p.PublishedAt)
+				newest = latest(newest, mod)
+				locs = append(locs, sitemapLoc{path: "/products/" + p.Slug, mod: mod})
 				if p.SellerSlug != "" {
-					locs = append(locs, "/authors/"+p.SellerSlug)
+					if _, ok := authors[p.SellerSlug]; !ok {
+						order = append(order, p.SellerSlug)
+					}
+					authors[p.SellerSlug] = latest(authors[p.SellerSlug], mod)
 				}
 			}
+			for _, a := range order {
+				locs = append(locs, sitemapLoc{path: "/authors/" + a, mod: authors[a]})
+			}
+			locs[0].mod, locs[1].mod = newest, newest // home and catalog change with the products
 		}
 	}
 	seen := map[string]bool{}
 	var urls []sitemapURL
-	for _, loc := range locs {
-		if seen[loc] {
+	for _, l := range locs {
+		if seen[l.path] {
 			continue
 		}
-		seen[loc] = true
-		urls = append(urls, sitemapURL{Loc: base + loc})
+		seen[l.path] = true
+		u := sitemapURL{Loc: base + l.path}
+		if !l.mod.IsZero() {
+			u.LastMod = l.mod.UTC().Format("2006-01-02")
+		}
+		urls = append(urls, u)
 	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
