@@ -21,3 +21,6 @@ __pycache__/
 
 # ui8px built from ui8kit/ui8px-cli by scripts/ui8px.sh
 .tools/
+
+# make dev data (scripts/dev.sh) and the default local data dir
+/storage/

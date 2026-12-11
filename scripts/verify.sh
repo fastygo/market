@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Local gate. Run before every push. See .project/adr/0013 and 0016.
+# Hygiene and Go gate (ADR-0013, ADR-0016). `make verify` runs it plus the headless tests, lint,
+# govulncheck and both smokes; CI runs the same checks in its jobs.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -30,11 +31,6 @@ if [ -n "$envs" ]; then echo "verify: committed env file"; echo "$envs"; fail=1;
 # with Cyrillic; application sources still fail this scan.
 cyr=$(files | xargs -0 -r grep -nIP '[\x{0400}-\x{04FF}]' -- 2>/dev/null   | grep -vE '^internal/web/static/editor/' || true)
 if [ -n "$cyr" ]; then echo "verify: Cyrillic in repo"; echo "$cyr"; fail=1; fi
-
-# ADR-0011: goja hooks must not touch money collections
-if [ -d pb_hooks ]; then
-  hit "goja hook touches money collection" '(orders|order_items|payments|payment_events|refunds|tax_documents|ledger_entries|entitlements|downloads|outbox|payouts)' -w pb_hooks
-fi
 
 # UI8Kit rules on app screens (rule 02 raw tags; rule 04 literal text). The document
 # shell (html, head, meta, title, link, script, body) in layout.templ has no primitive.
@@ -75,7 +71,7 @@ if [ -f go.mod ]; then
   unformatted=$(gofmt -l cmd internal scripts/uisem scripts/fontver scripts/designgen ui/dict ui/design | grep -v '_templ.go' || true)
   test -z "$unformatted" || { echo "verify: gofmt"; echo "$unformatted"; fail=1; }
   go vet ./... || fail=1
-  go test -race -count=1 -timeout 25m ./... || fail=1 # the pb package runs real PocketBase cycles; 10m is too tight under -race
+  go test -race -count=1 -timeout 25m ./... || fail=1 # sqlstore money and import cycles; 10m is too tight under -race
 fi
 
 [ "$fail" -eq 0 ] && echo "verify: ok"
