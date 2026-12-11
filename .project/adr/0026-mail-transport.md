@@ -1,6 +1,7 @@
 # ADR-0026: Transactional mail transport without SMTP
 
 - Status: Accepted (owner t235u, t236u, 2026-11-24). Code: `internal/mail`,
+- Amended by ADR-0040: the PocketBase mailer is gone; SMTP comes from `MARKET_SMTP_*` (production refuses to start without a transport).
   `internal/mail/unisender`, `internal/mail/resend`, `internal/notify`.
 
 ## Context

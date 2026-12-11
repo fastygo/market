@@ -1,6 +1,7 @@
 # ADR-0011: goja hooks only for non-money glue
 
 - Status: Accepted (direction confirmed by review 2026-11-24; kept strict)
+- Superseded by ADR-0040: there is no goja runtime; money and policy are Go.
 
 ## Context
 

@@ -1,6 +1,7 @@
 # ADR-0017: Module system: Go modules for money, goja plugins for policy
 
 - Status: Proposed (owner direction 2026-11-24: commerce engine). Review r2:
+- The goja policy plugins are superseded by ADR-0040; region and payment modules are Go packages.
   the goja policy plugin runtime is a planned later phase, not phase 0-1;
   owner decision recorded in open question A3.
 

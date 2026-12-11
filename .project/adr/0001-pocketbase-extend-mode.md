@@ -1,6 +1,7 @@
 # ADR-0001: PocketBase as a Go framework (extend mode), one binary
 
 - Status: Accepted (direction confirmed by review 2026-11-24)
+- Superseded by ADR-0040 (2026-12-10): PocketBase left the runtime; production runs Laravel Go since 2026-12-11.
 
 ## Context
 

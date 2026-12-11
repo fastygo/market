@@ -13,15 +13,16 @@ the repo.
 - [Architecture](architecture.md): layers, packages, domain model, state machines
 - [SLO](slo.md): objectives, SLIs, error budgets, how measured
 - [Open questions](open-questions.md): owner and legal decisions still needed
+- [Load test 2026-11-25](loadtest/2026-11-25.md): PocketBase-era baseline (the harness left with PocketBase)
 - [Research notes](research.md): what was read in fastygo and ui8kit, with commits
-- [Medusa reference](reference/medusa/README.md) and [Medusa mapping](reference/medusa-mapping.md): commerce structures from Medusa v2.23.0 (MIT) mapped to our collections, with proposed model changes
+- [Medusa reference](reference/medusa/README.md) and [Medusa mapping](reference/medusa-mapping.md): commerce structures from Medusa v2.23.0 (MIT) mapped to the data model (PocketBase era, design history)
 
 ## ADRs (one decision each)
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| [0001](adr/0001-pocketbase-extend-mode.md) | PocketBase as a Go framework (extend mode), one binary | Accepted |
-| [0002](adr/0002-platform-baas-layer.md) | A thin in-process `platform` layer over PocketBase, not a second BaaS | Accepted |
+| [0001](adr/0001-pocketbase-extend-mode.md) | PocketBase as a Go framework (extend mode), one binary | Superseded by ADR-0040 |
+| [0002](adr/0002-platform-baas-layer.md) | A thin in-process `platform` layer over PocketBase, not a second BaaS | Accepted; PocketBase parts superseded by ADR-0040 |
 | [0003](adr/0003-fastygo-reuse.md) | fastygo reuse: Codex yes (projection, canonical, codes), backend no, FormSet later | Accepted |
 | [0004](adr/0004-domain-model.md) | Domain model and data structures (region-neutral) | Proposed |
 | [0005](adr/0005-multi-vendor-readiness.md) | Seller-scoped rows, one database, Go-only money writes | Proposed |
@@ -30,13 +31,13 @@ the repo.
 | [0008](adr/0008-region-pack-ru.md) | RU region pack: 54-FZ, VAT, 152-FZ, INN rules, 289-FZ | Proposed |
 | [0009](adr/0009-licensing-and-downloads.md) | Entitlements, purchase codes, re-checked signed downloads | Proposed |
 | [0010](adr/0010-ssr-templ-ui8kit.md) | SSR with templ on UI8Kit templ primitives, Codex view models | Proposed |
-| [0011](adr/0011-goja-hooks-scope.md) | goja: hooks glue only, policy plugins sandboxed, money paths in Go | Accepted |
+| [0011](adr/0011-goja-hooks-scope.md) | goja: hooks glue only, policy plugins sandboxed, money paths in Go | Superseded by ADR-0040 (no goja runtime) |
 | [0012](adr/0012-design-principles.md) | KISS and YAGNI first; DRY for rules; SOLID as Go interfaces; no OOP hierarchies | Accepted |
 | [0013](adr/0013-testing-strategy.md) | TDD, crash and race tests, plugin contract tests, region and mode conformance | Proposed |
 | [0014](adr/0014-monorepo-layout.md) | Monorepo layout | Proposed |
 | [0015](adr/0015-region-packs-and-multi-currency.md) | Region packs behind consumer-side interfaces; multi-currency | Proposed |
 | [0016](adr/0016-no-secrets-or-personal-data-in-repo.md) | No secrets, legal-entity or personal data in the repo; verify.sh greps | Accepted |
-| [0017](adr/0017-module-system.md) | Module system (Go modules for money, goja plugins for policy); commerce mode | Proposed |
+| [0017](adr/0017-module-system.md) | Module system (Go modules for money, goja plugins for policy); commerce mode | Proposed; goja plugins superseded by ADR-0040 |
 | [0018](adr/0018-i18n-and-white-label.md) | Locale modules and white-label branding | Proposed |
 | [0019](adr/0019-product-types-as-modules.md) | Product types as modules; plain product page by default | Accepted |
 | [0020](adr/0020-vendor-model.md) | Vendor model (Envato style): seller lifecycle, profiles, portfolio, discovery; brand as config | Proposed |
@@ -45,12 +46,21 @@ the repo.
 | [0023](adr/0023-referral-attribution-seam.md) | Referral attribution and affiliate commissions (seam only) | Proposed |
 | [0024](adr/0024-digital-refund-and-anti-abuse-policy.md) | Digital goods refund and anti-abuse policy behind a region `RefundPolicy`; evidence logs, watermark seam | Proposed |
 | [0025](adr/0025-yookassa-adapter.md) | YooKassa adapter: redirect one-stage payments, 54-FZ receipts, verified notifications, refunds | Accepted |
-| [0026](adr/0026-mail-transport.md) | Transactional mail: PocketBase mailer (admin SMTP settings) by default, HTTP APIs (Unisender Go, Resend) without SMTP, file mailer for dev | Accepted |
+| [0026](adr/0026-mail-transport.md) | Transactional mail: SMTP from env (`MARKET_SMTP_*`, was the PocketBase mailer), HTTP APIs (Unisender Go, Resend) without SMTP, file mailer for dev | Accepted (amended by ADR-0040) |
 | [0027](adr/0027-buyer-cabinet.md) | Buyer cabinet: magic link and password sign-in, cookie session, CSRF, SSR checkout | Accepted |
 | [0028](adr/0028-seller-item-authoring-and-content-i18n.md) | Seller item authoring, one account with role-based cabinet, content i18n | Proposed |
 | [0029](adr/0029-semantic-class-names.md) | Semantic `ui-*` and brand class names generated with `@apply` in cascade layers; no runtime class merge | Accepted (paths 1 and 2) |
 | [0030](adr/0030-seller-cabinet-in-the-monolith.md) | Seller cabinet UI and data stay in the monolith; AI and heavy jobs run in an isolated Incus worker | Accepted |
 | [0031](adr/0031-editory-island-in-the-cabinet.md) | Embed EditorY (Solid) as a cabinet island; store Markdown, render sanitized HTML on the server | Accepted |
+| [0032](adr/0032-storefront-web-performance.md) | Storefront web performance (LCP, cache, WebP, fonts) | Accepted |
+| [0033](adr/0033-payment-providers-as-in-process-adapters.md) | Payment providers as in-process adapters | Accepted |
+| [0034](adr/0034-design-kit-from-market-design.md) | Design kit generated from ui8kit/market-design | Accepted |
+| [0035](adr/0035-cabinet-roles.md) | One cabinet, four roles | Accepted |
+| [0036](adr/0036-release-uploads-and-moderation.md) | Vendor release uploads with manual moderation | Accepted |
+| [0037](adr/0037-sale-mode-intro-price-and-price-freeze.md) | Sale mode, intro price and price freeze | Accepted |
+| [0038](adr/0038-store-payment-providers-and-revenue-split.md) | Payment providers per store and the revenue split | Accepted |
+| [0039](adr/0039-market-crm-module.md) | market-crm module (sales view, customer card, mail journal) | Accepted |
+| [0040](adr/0040-laravel-go-and-codex-schema.md) | Laravel Go and the Codex schema instead of PocketBase (live on market.storeee.ru since 2026-12-11) | Accepted |
 
 ADR format: Status, Context, Decision, Consequences. Status values: Proposed,
 Accepted, Superseded. "Accepted" means the direction was confirmed by the

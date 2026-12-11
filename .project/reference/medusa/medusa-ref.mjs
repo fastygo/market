@@ -2,7 +2,7 @@
 // Extract a compact, machine-readable reference of the Medusa v2 data model
 // (models, module links, provider interfaces, workflow ids, HTTP routes)
 // from a local checkout. No dependencies. Usage:
-//   node scripts/medusa-ref.mjs <medusa-checkout> <out-dir>
+//   node .project/reference/medusa/medusa-ref.mjs <medusa-checkout> <out-dir>
 // Medusa is MIT licensed except Enterprise Edition materials listed in its
 // ENTERPRISE-LICENSE.md (RBAC, SSO/OIDC); those paths are skipped.
 import fs from "node:fs"
@@ -175,7 +175,7 @@ for (const scope of ["store", "admin"]) {
 let commit = "unknown", tag = "unknown"
 try { commit = execSync(`git -C ${root} rev-parse HEAD`).toString().trim() } catch {}
 try { tag = execSync(`git -C ${root} describe --tags --exact-match`).toString().trim() } catch {}
-const meta = { source: "https://github.com/medusajs/medusa", tag, commit, license: "MIT (Enterprise Edition paths excluded)", generator: "scripts/medusa-ref.mjs" }
+const meta = { source: "https://github.com/medusajs/medusa", tag, commit, license: "MIT (Enterprise Edition paths excluded)", generator: ".project/reference/medusa/medusa-ref.mjs" }
 
 fs.mkdirSync(out, { recursive: true })
 const w = (n, v) => fs.writeFileSync(path.join(out, n), JSON.stringify({ meta, ...v }, null, 1) + "\n")

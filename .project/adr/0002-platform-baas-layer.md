@@ -1,6 +1,7 @@
 # ADR-0002: A thin in-process platform layer, not a second BaaS
 
 - Status: Accepted (direction confirmed by review 2026-11-24)
+- PocketBase parts superseded by ADR-0040; the rule "domain packages stay storage-free" still holds.
 
 ## Context
 

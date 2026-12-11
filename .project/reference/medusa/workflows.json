@@ -4,7 +4,7 @@
   "tag": "v2.23.0",
   "commit": "6369161c5ee22c1ffc92859838d6e72b54de3fc4",
   "license": "MIT (Enterprise Edition paths excluded)",
-  "generator": "scripts/medusa-ref.mjs"
+  "generator": ".project/reference/medusa/medusa-ref.mjs"
  },
  "workflows": {
   "api-key": [

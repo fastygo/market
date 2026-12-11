@@ -133,5 +133,5 @@ safety net, alert on swap-in.
   profile runs at 20 rps. Pass: no `SQLITE_BUSY` surfaced to users,
   lock-wait p99 < 200 ms, webhook intake 2xx 100%.
 - Soak: 2 h read profile at 20 rps; RSS stays flat (no growth > 10%).
-- Run before go-live and after each minor PocketBase upgrade; results in
+- Run before go-live and after each framework (`go.laravel.com`) upgrade; results in
   `.project/loadtest/` (date, commit, numbers).
