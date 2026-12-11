@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Managed API: `GET /api/v1/openapi.json` lists every served route (45 operations, with
+  `operationId`, scopes, global bearer security, an error schema, the token routes and the
+  read-only write routes); it passes `openapi-spec-validator` and Redocly lint (0 errors). Smoke
+  calls every operation, validates the document (CI installs `openapi-spec-validator` 0.9.0) and
+  runs the MCP handshake (`initialize`, `notifications/initialized`). `docs/managed.md`: "Connect
+  an agent" (token, URL, client config, check).
+- SEO: `robots.txt` drops the PocketBase `/_/` line and closes `/admin`, `/api/`, `/mcp`, `/dl/`,
+  `/files/`, `/freeze`, `/webhooks/`; `sitemap.xml` has `<lastmod>` for products, authors,
+  pages, blog posts and the home and catalog pages.
 - Security (managed API): every `/api/v1` route answers 401 without a Bearer token (before, the
   public reads were anonymous); `BUILDY_MANAGED_PUBLIC_READ=1` restores anonymous reads of
   published, public records. Without `entries:read` an offer shows only while its product is
