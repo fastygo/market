@@ -5,7 +5,7 @@ Single binary `market` (Laravel Go, ADR-0040), built off-server
 without the admin panel), copied to the host with its env file. No Node or
 Redis on the host; SQLite by default, PostgreSQL with `DB_CONNECTION=postgres`.
 Moving a running PocketBase market: `docs/migration-from-pocketbase.md`,
-"Cut-over runbook".
+"Cut-over runbook". market.storeee.ru has no PocketBase files left on the server (deleted 2026-12-12).
 
 | File | Goes to |
 | --- | --- |

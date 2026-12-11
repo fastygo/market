@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Docs: state note in `docs/migration-from-pocketbase.md`: the PocketBase rollback files of
+  market.storeee.ru were deleted on 2026-12-12; rollback is the previous Laravel Go binary plus a
+  database copy and the nightly off-server backup.
 - Managed API: `GET /api/v1/openapi.json` lists every served route (45 operations, with
   `operationId`, scopes, global bearer security, an error schema, the token routes and the
   read-only write routes); it passes `openapi-spec-validator` and Redocly lint (0 errors). Smoke

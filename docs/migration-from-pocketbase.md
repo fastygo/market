@@ -20,6 +20,14 @@ The PocketBase binary was removed from `main` on 2026-12-11 (phase 3). Its last 
 **Production.** A server that still runs the PocketBase binary moves with the
 [cut-over runbook](#cut-over-runbook); keep its old binary for the rollback.
 
+**State on 2026-12-12.** market.storeee.ru runs Laravel Go since 2026-12-11 23:06 MSK. On
+2026-12-12 the owner closed the PocketBase rollback: the PocketBase binary, `pb_data` and its
+copies, the old unit and env, the rollback snapshots and the local backup folders were deleted
+from the server. The runbook and the rollback steps below stay as history and for any other
+server still on PocketBase. Rollback on market.storeee.ru now means the previous Laravel Go
+binary plus a database copy (`deploy/README.md`, "Update and rollback") and the nightly off-server
+backup.
+
 ## Phases
 
 1. **Done (this commit series).** Schema (SQLite and PostgreSQL, one migration), the admin panel
