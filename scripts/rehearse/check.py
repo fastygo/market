@@ -44,8 +44,10 @@ def pages_for(email, expect):
     return out
 
 
+# robots.txt left the comparison on purpose: since the Laravel Go market it closes /admin, /api/,
+# /mcp and more, and drops the PocketBase /_/ line (scripts/smoke.sh checks it).
 PUBLIC = ["/", "/catalog", "/blog", "/collections", "/products/demo-landing-kit", "/products/aurora-theme", "/products/nordic-theme",
-          "/products/seo-toolkit", "/robots.txt"]
+          "/products/seo-toolkit"]
 
 
 def norm(html):
