@@ -16,25 +16,54 @@ code); GoDudY is one of its sellers.
 
 Moving from the former PocketBase market (`pb_data`): `market pb:import` + `market pb:verify`
 and the cut-over runbook in [docs/migration-from-pocketbase.md](docs/migration-from-pocketbase.md).
-
-Design docs: [.project](.project/README.md). New to the repo: [HANDOFF.md](HANDOFF.md).
-Local gate: `scripts/verify.sh`.
 No secrets or real legal or personal data in this repo (ADR-0016).
 
-## Run locally
+| Read next | For |
+| --- | --- |
+| [docs/README.md](docs/README.md) | the map of every document |
+| [HANDOFF.md](HANDOFF.md) | a new backend engineer: layout, money path, what is real |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | branches, commits, the gate before a push |
+| [deploy/README.md](deploy/README.md) | systemd, env, Caddy, update and rollback |
+| [docs/managed.md](docs/managed.md) | the managed API and MCP for BuildY |
+| [CHANGELOG.md](CHANGELOG.md) | releases |
+
+## Quickstart (5 minutes)
+
+Needs Go 1.27 (`go.mod`; `GOTOOLCHAIN=auto` fetches it) and curl. Generated code and CSS are
+committed, so Node and templ are not needed to run.
 
 ```sh
-make build                                   # CGO_ENABLED=0 go build ... -o bin/market ./cmd/market
-make build TAGS=headless BIN=bin/market-headless   # the same without the admin panel
-export APP_ENV=local APP_DATA_DIR=./storage/app ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
-export MARKET_FAKE_GATEWAY=1 MARKET_PUBLIC_URL=http://127.0.0.1:8090 MARKET_MAIL_PROVIDER=file
-export BUILDY_MANAGED=1 SEED_DEMO=true       # managed API + MCP; the placeholder catalog
-./bin/market migrate && ./bin/market db:seed --no-interaction
-./bin/market serve --host 127.0.0.1 --port 8090
-# storefront http://127.0.0.1:8090/  /catalog  /products/aurora-theme  /authors/godudy
-# admin      http://127.0.0.1:8090/admin  (ADMIN_EMAIL / ADMIN_PASSWORD; `market admin:user EMAIL` changes it)
-scripts/smoke.sh ./bin/market                # the CI smoke test (HEADLESS=1 for a headless build)
+git clone https://github.com/fastygo/market.git && cd market
+make dev            # builds bin/market, creates storage/dev, serves http://127.0.0.1:8090
 ```
+
+`make dev` (`scripts/dev.sh`) seeds the placeholder catalog and one demo account per role
+(`editor@`, `author@`, `vendor@`, `partner@`, `buyer@example.com`, password `demo-password-1`),
+turns on the fake payment gateway, writes mail to `storage/dev/mail/*.eml` and creates a managed
+API token in `storage/dev/managed-token`. Random local keys go to `storage/dev/dev.env`
+(gitignored). `rm -rf storage/dev` starts over.
+
+- storefront http://127.0.0.1:8090/, `/catalog`, `/products/aurora-theme`, `/authors/godudy`
+- admin panel http://127.0.0.1:8090/admin (`owner@example.com` / `owner-password-1`)
+- API `curl -H "Authorization: Bearer $(cat storage/dev/managed-token)" http://127.0.0.1:8090/api/v1/manifest`
+- `make smoke` runs the CI smoke test against a fresh temp database
+
+## Build variants
+
+| Variant | Command | What is in it |
+| --- | --- | --- |
+| full (default) | `make build` → `bin/market` | storefront, cabinets, checkout, `/dl`, managed API, MCP, admin panel `/admin` |
+| headless | `make build-headless` → `bin/market-headless` | the same without the admin panel (CI checks it links no panel code) |
+
+Both are `CGO_ENABLED=0 -trimpath -ldflags "-s -w"` static binaries (pure Go SQLite).
+
+## Configuration
+
+All configuration is environment variables; the complete, commented list with safe placeholders is
+[deploy/market.env.example](deploy/market.env.example). The minimum for production:
+`APP_ENV=production`, `APP_KEY`, `APP_URL` (trusted host; without it every route but `/healthz`
+answers 400), `MARKET_PUBLIC_URL`, `MARKET_SESSION_SECRET`, `MARKET_DOWNLOAD_SECRET`, a mail
+transport and a payment provider.
 
 `serve` also migrates and seeds on start (`AUTO_MIGRATE=false` skips it). With `APP_ENV=production`
 (the default) and without `MARKET_FAKE_GATEWAY=1` or `MARKET_DEV=1` the server refuses to start
@@ -90,10 +119,11 @@ production an unset provider without `MARKET_SMTP_HOST` refuses to start.
 
 `BUILDY_MANAGED=1` serves `/api/v1` (Codex entries with the commerce manifest fields, terms,
 taxonomies, comments, menus, settings, media, dictionary, manifest, orders) and `/mcp`
-(`github.com/buildytech/mcp` tools), read only. Tokens: `market managed:token-create --name NAME
-[--scopes entries:read,orders:read]`; a token created without a scope list gets the default agent
-scopes, which never include personal data (`orders:read`, `users:read`, `tokens:write` must be
-named). Details: [docs/managed.md](docs/managed.md).
+(`github.com/buildytech/mcp` tools), read only. Every route needs a Bearer token (401 without
+one); `BUILDY_MANAGED_PUBLIC_READ=1` opens the published, public records to anonymous reads.
+Tokens: `market managed:token-create --name NAME [--scopes entries:read,orders:read]`; a token
+created without a scope list gets the default agent scopes, which never include personal data
+(`orders:read`, `users:read`, `tokens:write` must be named). Details: [docs/managed.md](docs/managed.md).
 
 ## YooKassa (ADR-0025, ADR-0033)
 
@@ -117,16 +147,29 @@ Going live changes only the shop id and the secret key.
 
 ## Develop
 
+`make help` lists the targets.
+
 | Task | Command | Needs |
 | --- | --- | --- |
+| Local run with demo data | `make dev` | Go |
+| Build | `make build`, `make build-headless` | Go |
+| Test | `make test`, `make test-headless` | Go (race: a C toolchain) |
+| Lint | `make lint` (gofmt, vet of both builds, `go mod tidy -diff`) | Go |
+| Vulnerabilities | `make vuln` (govulncheck, both builds) | Go, network |
+| Smoke | `make smoke`, `make smoke-headless` | curl |
+| Gate before push (= CI on Linux) | `make verify` | Go, curl |
+| PocketBase import rehearsal | `make rehearse` | Python 3, curl |
 | Regenerate templ | `make generate` | `templ` v0.3.1070 |
 | Rebuild CSS | `npm ci && make css` | Node (build time only) |
 | Reinstall the UI8Kit kit | `make ui8kit` | Node, `templ` |
-| Test | `make test` (`make test TAGS=headless`) | Go 1.27 |
-| Smoke | `scripts/smoke.sh bin/market` | curl |
-| Import rehearsal | `scripts/rehearse/build-pocketbase.sh /tmp/pb-market && scripts/rehearse-import.sh /tmp/pb-market bin/market` | Python 3, curl |
-| Gate before push | `make verify` | |
+| EditorY island | `make editor` | bun 1.4.4 |
 
 Generated code is committed (`*_templ.go`, `internal/web/static/skins/*.css`,
 `ui/kit/`), so a clean clone builds with Go alone; regenerate with the
 commands above, never edit generated files (ADR-0014).
+
+## Deploy
+
+One binary and one env file per host, behind Caddy: [deploy/README.md](deploy/README.md) (systemd
+unit, env, edge, update and rollback). Release builds: `make build` on a workstation or CI with the
+toolchain pinned in `go.mod`; run `make vuln` on the exact commit before it goes to a server.

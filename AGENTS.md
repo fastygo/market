@@ -33,6 +33,8 @@ Read [HANDOFF.md](HANDOFF.md) and [.project/README.md](.project/README.md) first
 
 ## Gates
 
+`make verify` runs the Linux/SQLite part of CI in one command (CONTRIBUTING.md); the pieces:
+
 - `go vet ./... && go test ./...` and the same with `-tags headless`; `gofmt` (generated
   `internal/ui8kit` excluded)
 - `scripts/verify.sh` (secrets, PII, Cyrillic, UI8Kit literals, templ, EditorY)

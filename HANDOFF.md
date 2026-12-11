@@ -1,6 +1,6 @@
 # Handoff for a backend engineer
 
-State on 2026-12-11 (PocketBase removed, Laravel Go only). Read this first, then `README.md` and
+State on 2026-12-11: v1.0.0, PocketBase removed, Laravel Go only; market.storeee.ru runs it. Read this first, then `README.md` and
 `.project/README.md` (ADR index, decisions log).
 
 ## What it is
@@ -134,7 +134,8 @@ Vendor, author and partner are not a single field on `users`: vendor is a
 `seller_members` row, author and editor are `user_roles` rows, partner is a
 `partners` row (ADR-0035). The CLI does all of it in one step; run it in
 the container as the service user with the service data dir, for example
-`runuser -u market -- env $(cat /etc/market/market.env | xargs) /opt/market/market <command>`:
+`runuser -u market -- sh -c 'set -a; . /etc/market/market.env; set +a; exec /opt/market/market <command>'`
+(not `env $(cat ... | xargs)`: it breaks on quoted values with spaces):
 
 | Goal                               | Command                                          |
 |------------------------------------|--------------------------------------------------|
@@ -166,8 +167,8 @@ Prefer the CLI for partners: it generates the referral code.
 | Buyer cabinet | Real: magic link or password sign-in, cookie session, CSRF, orders, downloads (ADR-0027). No password reset screen yet (magic links cover it) |
 | Downloads | Signed `/dl` links to signed local files (`MARKET_FILES_DIR`, default) or S3 pre-signed URLs under `MARKET_S3_PREFIX` |
 | 54-FZ receipts | Through YooKassa receipts when enabled; fake issuer only with the fake gateway; no issuer with `MARKET_YOOKASSA_RECEIPTS=0` |
-| Russian texts | Not in the repo (no Cyrillic rule); only `ui/dict/en.json`. Delivery path is open question A1 |
-| Vendor marketplace (phase 3) | Slice 1 real: brand config, seller profiles, author pages `/authors/{slug}`, item cards with authors, catalog search (ADR-0020). Applications, seller portal, earnings split and payouts: docs only (ADR-0020 to ADR-0024) |
+| Russian texts | Not in the repo (no Cyrillic rule); only `ui/dict/en.json`. The operator keeps `ru.json` (DictionaryV04) and loads it with `market i18n:import` + `MARKET_LOCALE=ru` (deploy/README.md) |
+| Vendor marketplace (phase 3) | Slice 1 real: brand config, seller profiles, author pages `/authors/{slug}`, item cards with authors, catalog search (ADR-0020). Role applications, the seller cabinet (items, releases with moderation, ADR-0035/0036), the per-store revenue split (ADR-0038) and the sales CRM (ADR-0039) are real; payout requests and balances are in the cabinet, the transfer itself is manual (ADR-0021) |
 
 ## Where things are
 
@@ -183,10 +184,10 @@ Prefer the CLI for partners: it generates the referral code.
 
 ## Tests and gate
 
-- `scripts/verify.sh` (`make verify`) must pass before every push: templ
+- `make verify` must pass before every push: `scripts/verify.sh` (templ
   freshness, gofmt, vet, no Cyrillic, no real email addresses or committed env
-  files, UI8Kit
-  screen rules, `go test -race ./...`.
+  files, UI8Kit screen rules, `go test -race ./...`), the headless tests,
+  `make lint`, `make vuln` and both smokes (CONTRIBUTING.md).
 - End-to-end cycles on SQLite (and PostgreSQL with `TEST_DATABASE_URL`):
   `internal/platform/sqlstore/money_test.go`, `download_test.go`,
   `cabinet_flow_test.go`, `freeze_flow_test.go`, `release_flow_test.go`;
@@ -225,12 +226,12 @@ Prefer the CLI for partners: it generates the referral code.
   24 hours (token stored as sha256) and confirms only on the button POST.
   One active freeze per email (unique partial index); it never expires and
   becomes `used` when an order with its price is paid. Checkout uses
-  min(frozen, current) by the buyer email and stores `order_items.freeze_id`.
+  min(frozen, current) by the buyer email and stores `order_lines.freeze_id`.
   Opening sales (seller panel, `/editor/freezes`, or `market item:sale`)
   queues outbox `email.freeze_on_sale` for each active freeze of the item.
   The `market_freezes` tick (every 5 minutes) deletes expired
-  pending requests and moves `offers.regular_price_minor` into
-  `price_minor` once `intro_until` passed. Freeze tests switch an item
+  pending requests and moves `offers.regular_price` into
+  `price` once `intro_until` passed. Freeze tests switch an item
   back explicitly.
 - Sales CRM (ADR-0039, module `github.com/fastygo/market-crm`, Apache-2.0):
   `/editor/sales` for `chief_editor` (CLI grant); items, orders per item (paid, license, downloads, mails),

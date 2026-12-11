@@ -96,3 +96,26 @@ lossy WebP at quality 80; otherwise the binary writes lossless WebP
 (pure Go, `CGO_ENABLED=0`). `serve` derives missing covers in the
 background into `$APP_DATA_DIR/media/covers` and never overwrites
 originals.
+
+## Update and rollback
+
+The SQLite database is migrated forward on start, so keep the previous binary and a fresh copy of
+the database next to each other until the new release is confirmed.
+
+```sh
+# before: a consistent copy of the database (online) and the running binary
+sqlite3 /var/lib/market/database.sqlite ".backup /var/lib/market/backup/database.sqlite.pre-<sha>"
+cp -a /opt/market/market /opt/market/market-<previous version>
+# update (systemd restarts in about a second; the edge retries during the restart)
+install -m 0755 market-<sha> /opt/market/market.new && mv /opt/market/market.new /opt/market/market
+systemctl restart market && curl -fsS http://<listen address>:8090/healthz
+# rollback: the previous binary, and the database copy only if a migration ran
+install -m 0755 /opt/market/market-<previous version> /opt/market/market && systemctl restart market
+```
+
+Behind an edge in another container or host: listen on the private address (`serve --host
+10.x.y.z`), set `APP_URL` to the public origin, point the proxy health check at `/healthz`, keep
+`/admin` closed at the edge (404) and reach the panel through an SSH tunnel; the panel cookies are
+not `Secure` for that reason. After an update check `/healthz`, a product page, `/account/login`
+and the webhook (`POST /webhooks/yookassa` without a valid signature answers 400). Run
+`govulncheck` on the exact commit you ship (`make vuln`).

@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Security (managed API): every `/api/v1` route answers 401 without a Bearer token (before, the
+  public reads were anonymous); `BUILDY_MANAGED_PUBLIC_READ=1` restores anonymous reads of
+  published, public records. Without `entries:read` an offer shows only while its product is
+  published and public (an archived product no longer shows through its offers). Smoke covers it.
+- DX: `make dev` (`scripts/dev.sh`: demo data, fake gateway, file mail, a managed token in
+  `storage/dev`), `make help`, `build-headless`, `test-headless`, `lint`, `vuln`, `smoke`,
+  `smoke-headless`, `rehearse`; `make verify` now runs the Linux/SQLite CI checks (hygiene, race
+  tests, headless tests, lint, govulncheck, both smokes). New `CONTRIBUTING.md`, `docs/README.md`
+  (documentation map), `scripts/README.md` (PocketBase-only tools marked); README with a 5-minute
+  quickstart, build variants and configuration; `deploy/README.md` "Update and rollback".
+- `deploy/market.env.example` lists every variable the binary reads (added `ADMIN_AUTH`,
+  `SEED_DEMO`, `MARKET_CONTENT_LOCALE`, `ASSET_URL`, `MARKET_PAYMENT_TIMEOUT`,
+  `MARKET_YOOKASSA_API_URL`, `MARKET_MAIL_API_URL`, `BUILDY_MANAGED_PUBLIC_READ`).
+- Docs: ADR index complete to ADR-0040; ADR-0001 and ADR-0011 superseded, ADR-0002, ADR-0017 and
+  ADR-0026 amended by ADR-0040; HANDOFF fixed (`order_lines.freeze_id`, `offers.regular_price`,
+  env loading with `set -a; .`, the real state of vendor features and the Russian UI); the dead
+  goja check left `scripts/verify.sh`; `scripts/medusa-ref.mjs` moved next to its output in
+  `.project/reference/medusa/`.
 - market.storeee.ru runs v1.0.0 since 2026-12-11 (PocketBase cut-over); runbook corrections in
   `docs/migration-from-pocketbase.md` ("Production cut-over"): seed after `pb:import`, `APP_URL`
   required (added to `deploy/market.env.example`), env loading, proxy health path, listen address.
