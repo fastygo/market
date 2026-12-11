@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- market.storeee.ru runs v1.0.0 since 2026-12-11 (PocketBase cut-over); runbook corrections in
+  `docs/migration-from-pocketbase.md` ("Production cut-over"): seed after `pb:import`, `APP_URL`
+  required (added to `deploy/market.env.example`), env loading, proxy health path, listen address.
+- Security: `toolchain go1.27.5` (7 standard-library advisories of go1.27.3), `golang.org/x/net`
+  v0.64.0 (GO-2026-7051), govulncheck in CI.
+
 ## 1.0.0 (2026-12-11)
 
 First tagged release: one Laravel Go binary `market` (PocketBase removed), optional admin

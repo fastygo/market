@@ -2,6 +2,8 @@ module github.com/fastygo/market
 
 go 1.27
 
+toolchain go1.27.5
+
 replace github.com/ui8kit/codegen/generated/templ => ./ui/kit
 
 require (
@@ -13,7 +15,7 @@ require (
 	github.com/ui8kit/codegen/generated/templ v0.0.0
 	github.com/yuin/goldmark v1.7.17
 	go.laravel.com v0.2.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.47.0
 	golang.org/x/term v0.48.0
 	modernc.org/sqlite v1.62.0
@@ -57,7 +59,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect

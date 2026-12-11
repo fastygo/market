@@ -306,6 +306,45 @@ Compare the counts printed with the figures of the last PocketBase finance page 
 **5. After.** Reconcile with the provider (sum of succeeded payments of the day, refunds), keep
 the old `pb_data` read-only until no rollback is wanted any more.
 
+## Production cut-over: corrections from market.storeee.ru (2026-12-11)
+
+The storefront on mkt-vps (Incus `apps/market` behind Caddy in `web/edge`) moved to v1.0.0 with
+the runbook above. Upstream down for 1.4 s, no failed request seen by an external probe;
+`pb:import` 1078 rows, 2 media files, 0 release files (S3), 0 skipped; `pb:verify` 75 checks, all
+equal; 37 public pages, sitemap and robots identical to PocketBase. What the runbook needed:
+
+- **Seed after the import, not before.** `market migrate --force && market db:seed --force` before
+  `pb:import` creates the `ADMIN_EMAIL` panel account; when it is the PocketBase superuser's email
+  the import skips the superuser and `pb:verify` fails `admin_users: password hashes`. Run only
+  `market migrate --force`, then `pb:import`, `pb:verify`; `serve` seeds on start and the first-admin
+  seeder skips because the imported account exists (it keeps the old superuser password).
+- **`APP_URL` is required** (now in `deploy/market.env.example`): outside `local`/`testing` the
+  framework's TrustHosts answers 400 on every route except `/healthz` when the request host is not
+  the `APP_URL` host.
+- **Loading the env for the CLI.** `env $(cat /etc/market/market.env | xargs)` breaks on quoted
+  values with spaces (`SITE_NAME="StorEEE Market"`); use
+  `sh -c 'set -a; . /etc/market/market.env; set +a; exec /opt/market/market "$@"' market pb:import ...`.
+- **Proxy health check.** A Caddy `health_uri /api/health` (PocketBase) marks the new binary down
+  (404, then 503 for everyone): switch it to `/healthz` in the same reload; `rewrite /api/health /healthz`
+  keeps old external checks green.
+- **Listen address.** `--host 127.0.0.1` only works when the proxy shares the network namespace;
+  with the edge in another container bind the container address (`--host 10.10.40.20`).
+- **Memory.** `MemoryHigh=640M`/`MemoryMax=768M` of `deploy/market.service` must stay below the
+  container limit (`limits.memory=512MiB` there: 400M/460M, `GOMEMLIMIT=320MiB`; RSS ~70 MB).
+- **Panel at the edge.** With the default build the panel is `/admin`; the edge answers 404 on
+  `/admin` and `/admin/*` (this also hides the operator refund endpoint, which is called from the
+  host). Reach the panel through an SSH tunnel to the container address.
+- **SMTP from PocketBase.** The admin mail settings are in `pb_data/data.db`, table `_params`,
+  row `settings`: `smtp.host`, `smtp.port`, `smtp.username`, `smtp.password`, `smtp.tls`,
+  `meta.senderAddress`, `meta.senderName` -> `MARKET_SMTP_*`, `MARKET_MAIL_FROM`, `MARKET_MAIL_FROM_NAME`
+  (read them with `json_extract`, never print them).
+- **Backup format.** `tar --zstd` needs `zstd`, which a minimal container may lack; `tar -czf` is fine.
+- **Host backups.** A pre-hook that copies `pb_data/*.db` with `sqlite3 .backup` must also copy
+  `$APP_DATA_DIR/database.sqlite` after the switch.
+- **Toolchain.** govulncheck on v1.0.0 with go1.27.3 reported 7 standard-library advisories (fixed in
+  go1.27.5) and GO-2026-7051 in `golang.org/x/net` v0.63.0; production was built with go1.27.5, main
+  now pins `toolchain go1.27.5`, `golang.org/x/net` v0.64.0 and runs govulncheck in CI.
+
 ## Removal and rename (done on 2026-12-11)
 
 The PocketBase code left `main` before the production switch, on the owner's go-ahead: the
