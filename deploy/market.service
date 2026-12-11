@@ -1,9 +1,11 @@
 # systemd unit for the market binary (slo.md host profile: 1 vCPU, 2 GB RAM).
 # Install: binary to /opt/market/market, env to /etc/market/market.env
-# (from market.env.example), data dir /var/lib/market. Caddy (or another
-# reverse proxy) terminates TLS and proxies to 127.0.0.1:8090.
+# (from market.env.example, APP_DATA_DIR=/var/lib/market). Caddy (or another
+# reverse proxy) terminates TLS and proxies to 127.0.0.1:8090. serve runs the
+# migrations and the seeders on start (AUTO_MIGRATE=false: run
+# `market migrate --force` before the restart instead).
 [Unit]
-Description=market storefront (PocketBase + templ SSR)
+Description=market (Laravel Go: storefront, cabinets, admin panel, templ SSR)
 After=network-online.target
 Wants=network-online.target
 
@@ -12,7 +14,7 @@ Type=simple
 User=market
 Group=market
 EnvironmentFile=/etc/market/market.env
-ExecStart=/opt/market/market serve --http=127.0.0.1:8090 --dir=/var/lib/market/pb_data
+ExecStart=/opt/market/market serve --host 127.0.0.1 --port 8090
 WorkingDirectory=/var/lib/market
 Restart=on-failure
 RestartSec=3

@@ -1,7 +1,7 @@
 // Package sqlstore holds the Laravel Go adapters of the market (ADR-0040): repositories that
 // implement the interfaces of the domain packages on the market schema (Codex entries, terms and
 // comments plus the commerce tables), through go.laravel.com/db on SQLite or PostgreSQL. It
-// replaces internal/platform/pb one interface at a time.
+// was ported from the PocketBase adapter (removed) one interface at a time.
 package sqlstore
 
 import (

@@ -17,7 +17,7 @@ const (
 )
 
 // JournalSender sends through Next and records every email in mail_events for the sales CRM
-// (the SQL twin of crmhost.Sender + crm.Journal). The journal never blocks a send.
+// (with crm.Journal). The journal never blocks a send.
 type JournalSender struct {
 	Next mail.Sender
 	Now  func() time.Time

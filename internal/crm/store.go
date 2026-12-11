@@ -11,7 +11,7 @@ import (
 
 // The host implements Reader over its own tables (orders, order lines, entitlements, downloads,
 // consents, price freezes, products and mail_events): the SQL stores of the Laravel Go market
-// (internal/platform/sqlstore) and the PocketBase adapter of cmd/market (internal/crmhost).
+// (internal/platform/sqlstore).
 
 // Item is a product with its sales counters.
 type Item struct {

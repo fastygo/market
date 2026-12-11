@@ -7,22 +7,15 @@ code); GoDudY is one of its sellers.
 - Runs as a single store or a multi-vendor marketplace (commerce mode).
 - Region-, locale- and brand-agnostic core; regions, locales, payment
   providers, product types and marketplace features are modules.
-- Stack: PocketBase (Go extend mode) + templ SSR on UI8Kit. One Go binary at
-  runtime; Node is build-time tooling only.
+- Stack: Laravel Go (`go.laravel.com`, ADR-0040) + templ SSR on UI8Kit, SQLite or PostgreSQL.
+  One Go binary at runtime (`cmd/market`); Node is build-time tooling only. Content is Codex v0.4
+  (entries, terms, comments, media); commerce follows `ui8kit/contract` managed/v1.
+- Two builds of the same binary: the default one with the admin panel at `/admin`, and the
+  headless one (`-tags headless`) without it: storefront, cabinets, checkout, `/dl`, the managed
+  API (`/api/v1`) and MCP (`/mcp`) work the same in both.
 
-> **Moving to Laravel Go (ADR-0040).** `cmd/market-lgo` is the Laravel Go build (Codex v0.4
-> entries, SQLite or PostgreSQL, the starter admin panel at `/admin`) and grows next to the
-> PocketBase `cmd/market`, which stays the production binary until the cut-over. Plan, inventory,
-> mapping and what works today: [docs/migration-from-pocketbase.md](docs/migration-from-pocketbase.md).
->
-> ```bash
-> go build -o market-lgo ./cmd/market-lgo
-> export APP_ENV=local APP_DATA_DIR=./lgo-data ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
-> ./market-lgo migrate && ./market-lgo db:seed
-> ./market-lgo pb:import ./pb_data            # optional: an existing PocketBase market
-> ./market-lgo serve                          # storefront /, panel /admin
-> scripts/smoke-lgo.sh ./market-lgo ./pb_data # the CI smoke test
-> ```
+Moving from the former PocketBase market (`pb_data`): `market pb:import` + `market pb:verify`
+and the cut-over runbook in [docs/migration-from-pocketbase.md](docs/migration-from-pocketbase.md).
 
 Design docs: [.project](.project/README.md). New to the repo: [HANDOFF.md](HANDOFF.md).
 Local gate: `scripts/verify.sh`.
@@ -32,18 +25,22 @@ No secrets or real legal or personal data in this repo (ADR-0016).
 
 ```sh
 make build                                   # CGO_ENABLED=0 go build ... -o bin/market ./cmd/market
-./bin/market superuser upsert admin@example.com 'a-long-password'   # admin account (any time, also while running)
-./bin/market serve --http 127.0.0.1:8090     # data in ./pb_data
+make build TAGS=headless BIN=bin/market-headless   # the same without the admin panel
+export APP_ENV=local APP_DATA_DIR=./storage/app ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
+export MARKET_FAKE_GATEWAY=1 MARKET_PUBLIC_URL=http://127.0.0.1:8090 MARKET_MAIL_PROVIDER=file
+export BUILDY_MANAGED=1 SEED_DEMO=true       # managed API + MCP; the placeholder catalog
+./bin/market migrate && ./bin/market db:seed --no-interaction
+./bin/market serve --host 127.0.0.1 --port 8090
 # storefront http://127.0.0.1:8090/  /catalog  /products/aurora-theme  /authors/godudy
-# admin UI   http://127.0.0.1:8090/_/  (sign in with the superuser above)
+# admin      http://127.0.0.1:8090/admin  (ADMIN_EMAIL / ADMIN_PASSWORD; `market admin:user EMAIL` changes it)
+scripts/smoke.sh ./bin/market                # the CI smoke test (HEADLESS=1 for a headless build)
 ```
 
-Migrations (collections and a placeholder seed) apply on start. Use
-`--dir /path/to/pb_data` for another data directory (pass it to
-`superuser upsert` too). Without `MARKET_FAKE_GATEWAY=1` (fake payment
-provider) or `MARKET_DEV=1` the server runs in production mode and refuses
-to start without its secrets and `MARKET_PUBLIC_URL` (HANDOFF.md, start-up
-checks); see `deploy/market.env.example`.
+`serve` also migrates and seeds on start (`AUTO_MIGRATE=false` skips it). With `APP_ENV=production`
+(the default) and without `MARKET_FAKE_GATEWAY=1` or `MARKET_DEV=1` the server refuses to start
+without its secrets, `MARKET_PUBLIC_URL` and a mail transport (HANDOFF.md, start-up checks); see
+`deploy/market.env.example`. Data lives in `APP_DATA_DIR` (`database.sqlite`, `media/`, `files/`,
+`mail/`); `DB_CONNECTION=postgres DATABASE_URL=postgres://...` selects PostgreSQL.
 
 ### Windows (PowerShell)
 
@@ -54,10 +51,11 @@ Needs Go (version in `go.mod`); no C compiler (pure Go SQLite). The CSS and
 git clone https://github.com/fastygo/market.git; cd market
 $env:CGO_ENABLED = "0"
 go build -o bin/market.exe ./cmd/market
-.\bin\market.exe superuser upsert admin@example.com "a-long-password"
+$env:APP_ENV = "local"; $env:ADMIN_EMAIL = "owner@example.com"; $env:ADMIN_PASSWORD = "owner-password-1"
 $env:MARKET_FAKE_GATEWAY = "1"               # optional: fake payment provider
-.\bin\market.exe serve --http 127.0.0.1:8090  # data in .\pb_data
-# storefront http://127.0.0.1:8090/   admin UI http://127.0.0.1:8090/_/
+.\bin\market.exe migrate; .\bin\market.exe db:seed --no-interaction
+.\bin\market.exe serve --host 127.0.0.1 --port 8090
+# storefront http://127.0.0.1:8090/   admin http://127.0.0.1:8090/admin
 ```
 
 `$env:` variables last for the PowerShell session; set them again in a new
@@ -67,46 +65,35 @@ window.
 
 With `MARKET_FAKE_GATEWAY=1` the fake gateway plays the provider (same
 redirect, return and webhook sequence as YooKassa); downloads redirect to a
-signed `/files/` URL served from `pb_data/files` unless `MARKET_S3_*` is set
-(see `deploy/market.env.example`).
-
-```sh
-MARKET_FAKE_GATEWAY=1 MARKET_DOWNLOAD_SECRET=dev ./bin/market serve
-B=http://127.0.0.1:8090
-curl -X POST $B/api/collections/users/records -H 'Content-Type: application/json' \
-  -d '{"email":"buyer@example.com","password":"buyer-pass-123","passwordConfirm":"buyer-pass-123"}'
-TOKEN=$(curl -s -X POST $B/api/collections/users/auth-with-password -H 'Content-Type: application/json' \
-  -d '{"identity":"buyer@example.com","password":"buyer-pass-123"}' | jq -r .token)
-curl -X POST $B/checkout -H "Authorization: $TOKEN" -H 'Idempotency-Key: demo-1' \
-  -d '{"product":"aurora-theme","method":"card","consents":{"terms":"1"}}'   # -> confirmation_url /fakepay/{id}
-curl -X POST $B/fakepay/{id}/succeed                                          # provider side: paid + webhook
-curl -H "Authorization: $TOKEN" $B/checkout/return/{order_id}                 # -> "status":"paid"
-curl -i -H "Authorization: $TOKEN" $B/products/aurora-theme/download          # 302 /dl/{token}
-curl -i $B/dl/{token}                                                         # 302 pre-signed URL
-```
-
-### In the browser
+signed `/files/` URL served from `$APP_DATA_DIR/files` unless `MARKET_S3_*`
+is set (see `deploy/market.env.example`).
 
 Open `/products/aurora-theme`, enter an email in the buy form and accept the
 terms: the fake payment page opens, "Pay" returns to
-`/checkout/return/{order}`. The purchase mail (with a cabinet magic link)
-is sent with the SMTP account from the admin UI (Settings, Mail
-settings), the same one PocketBase uses for its verification and reset
-mail; while SMTP is off it lands in `pb_data/mail/*.eml` (ADR-0026). The
-cabinet lives at `/account` (orders, downloads, sign out).
-Set `MARKET_SESSION_SECRET` and `MARKET_PUBLIC_URL` for stable links.
+`/checkout/return/{order}` with the download link. The purchase mail (with a
+cabinet magic link) goes through the configured transport; with
+`MARKET_MAIL_PROVIDER=file` it lands in `$APP_DATA_DIR/mail/*.eml`
+(ADR-0026). The cabinet lives at `/account` (orders, downloads, sign out).
+`scripts/smoke.sh` runs the same purchase with curl. Set
+`MARKET_SESSION_SECRET` and `MARKET_PUBLIC_URL` for stable links.
 
 ## Mail (ADR-0026)
 
-Recommended for self-hosting: the default `MARKET_MAIL_PROVIDER=pocketbase`.
-In the admin UI open Settings, Mail settings, enable SMTP and enter the
-server, port, user and password; set the sender name and address under
-Settings, Application (or `MARKET_MAIL_FROM` and `MARKET_MAIL_FROM_NAME`).
-Use "Send test email" there to check the account. Purchase and sign-in
-mail of the shop and PocketBase's own verification, password reset and OTP
-mail then share that SMTP account. Without SMTP the shop writes `.eml`
-files to `pb_data/mail` and logs a warning. Hosts without SMTP egress can
-use `unisender` or `resend` with `MARKET_MAIL_API_KEY`.
+`MARKET_MAIL_PROVIDER=smtp` with `MARKET_SMTP_HOST`, `MARKET_SMTP_PORT`,
+`MARKET_SMTP_USERNAME`, `MARKET_SMTP_PASSWORD` (`MARKET_SMTP_TLS=starttls|tls`)
+and `MARKET_MAIL_FROM` / `MARKET_MAIL_FROM_NAME`; every sent mail is journaled
+in `mail_events`. Hosts without SMTP egress can use `unisender` or `resend`
+with `MARKET_MAIL_API_KEY`. `file` writes `.eml` files (development). In
+production an unset provider without `MARKET_SMTP_HOST` refuses to start.
+
+## Managed API and MCP (BuildY)
+
+`BUILDY_MANAGED=1` serves `/api/v1` (Codex entries with the commerce manifest fields, terms,
+taxonomies, comments, menus, settings, media, dictionary, manifest, orders) and `/mcp`
+(`github.com/buildytech/mcp` tools), read only. Tokens: `market managed:token-create --name NAME
+[--scopes entries:read,orders:read]`; a token created without a scope list gets the default agent
+scopes, which never include personal data (`orders:read`, `users:read`, `tokens:write` must be
+named). Details: [docs/managed.md](docs/managed.md).
 
 ## YooKassa (ADR-0025, ADR-0033)
 
@@ -135,7 +122,9 @@ Going live changes only the shop id and the secret key.
 | Regenerate templ | `make generate` | `templ` v0.3.1070 |
 | Rebuild CSS | `npm ci && make css` | Node (build time only) |
 | Reinstall the UI8Kit kit | `make ui8kit` | Node, `templ` |
-| Test | `make test` | Go 1.27 |
+| Test | `make test` (`make test TAGS=headless`) | Go 1.27 |
+| Smoke | `scripts/smoke.sh bin/market` | curl |
+| Import rehearsal | `scripts/rehearse/build-pocketbase.sh /tmp/pb-market && scripts/rehearse-import.sh /tmp/pb-market bin/market` | Python 3, curl |
 | Gate before push | `make verify` | |
 
 Generated code is committed (`*_templ.go`, `internal/web/static/skins/*.css`,

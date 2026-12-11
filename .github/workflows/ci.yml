@@ -8,12 +8,20 @@ on:
 permissions:
   contents: read
 
-# Two binaries during the PocketBase -> Laravel Go migration (ADR-0040): cmd/market (PocketBase,
-# production until the cut-over) and cmd/market-lgo (Laravel Go). Both must stay green.
+# One binary, cmd/market (Laravel Go, ADR-0040), in two variants: the default build with the admin
+# panel and the headless build (-tags headless: no panel). The PocketBase market left main after
+# the cut-over; the import jobs build it from its last commit (scripts/rehearse/build-pocketbase.sh)
+# only as the source of pb:import.
 jobs:
   verify:
-    name: gofmt, vet, test, build (both binaries)
+    name: gofmt, vet, test, build (${{ matrix.variant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [admin, headless]
+    env:
+      TAGS: ${{ matrix.variant == 'headless' && 'headless' || '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -24,10 +32,12 @@ jobs:
         run: |
           bad="$(gofmt -l $(go list -f '{{.Dir}}' ./... | grep -v /internal/ui8kit) | grep -v '_templ.go' || true)"
           [ -z "$bad" ] || { echo "::error::gofmt needed: $bad"; exit 1; }
-      - run: go vet ./...
-      - run: go test -count=1 -timeout 25m ./...
-      - run: go build -o market ./cmd/market
-      - run: go build -o market-lgo ./cmd/market-lgo
+      - run: go vet -tags "$TAGS" ./...
+      - run: go test -tags "$TAGS" -count=1 -timeout 25m ./...
+      - name: Build and size
+        run: |
+          CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags "-s -w" -o market ./cmd/market
+          ls -l market | awk '{print "market (${{ matrix.variant }}): " $5 " bytes"}' | tee -a "$GITHUB_STEP_SUMMARY"
       - run: go mod tidy -diff
 
   hygiene:
@@ -53,7 +63,7 @@ jobs:
         run: scripts/ui8px.sh
 
   smoke:
-    name: Laravel Go smoke (${{ matrix.mode }}, SQLite, pb:import)
+    name: Smoke (${{ matrix.mode }}, SQLite, fresh and pb:import)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -61,6 +71,8 @@ jobs:
         mode: [full, headless]
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the PocketBase import source is built from an older commit
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -71,25 +83,26 @@ jobs:
           MARKET_DEMO: "1"
           MARKET_DEMO_PASSWORD: demo-password-1
         run: |
-          go build -o market ./cmd/market
-          ./market migrate up --dir "$RUNNER_TEMP/pb_data"
-          ./market demo seed --dir "$RUNNER_TEMP/pb_data"
-          ./market superuser upsert admin@example.com a-long-password-1 --dir "$RUNNER_TEMP/pb_data"
+          scripts/rehearse/build-pocketbase.sh "$RUNNER_TEMP/pocketbase-market"
+          PB="$RUNNER_TEMP/pocketbase-market"
+          "$PB" migrate up --dir "$RUNNER_TEMP/pb_data"
+          "$PB" demo seed --dir "$RUNNER_TEMP/pb_data"
+          "$PB" superuser upsert admin@example.com a-long-password-1 --dir "$RUNNER_TEMP/pb_data"
       - name: Build
-        run: go build ${{ matrix.mode == 'headless' && '-tags headless' || '' }} -o market-lgo ./cmd/market-lgo
+        run: go build ${{ matrix.mode == 'headless' && '-tags headless' || '' }} -o market ./cmd/market
       - name: Fresh database
         env:
           HEADLESS: ${{ matrix.mode == 'headless' && '1' || '' }}
           SMOKE_PORT: "18093"
-        run: scripts/smoke-lgo.sh ./market-lgo
+        run: scripts/smoke.sh ./market
       - name: Imported PocketBase data
         env:
           HEADLESS: ${{ matrix.mode == 'headless' && '1' || '' }}
           SMOKE_PORT: "18094"
-        run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
+        run: scripts/smoke.sh ./market "$RUNNER_TEMP/pb_data"
 
   postgres:
-    name: PostgreSQL (Go tests, fresh smoke, pb:import)
+    name: PostgreSQL (Go tests, fresh smoke, import rehearsal)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -103,21 +116,14 @@ jobs:
           --health-cmd "pg_isready -U market" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           check-latest: true
-      - name: A PocketBase market with demo data
-        env:
-          MARKET_DEV: "1"
-          MARKET_DEMO: "1"
-          MARKET_DEMO_PASSWORD: demo-password-1
-        run: |
-          go build -o market ./cmd/market
-          ./market migrate up --dir "$RUNNER_TEMP/pb_data"
-          ./market demo seed --dir "$RUNNER_TEMP/pb_data"
-      - run: go build -o market-lgo ./cmd/market-lgo
-      - name: Go tests on PostgreSQL (SQL adapters, money path)
+      - run: go build -o market ./cmd/market
+      - name: Go tests on PostgreSQL (SQL adapters, money path, import)
         env:
           TEST_DATABASE_URL: postgres://market:market@127.0.0.1:5432/market_test?sslmode=disable
         run: |
@@ -130,43 +136,46 @@ jobs:
           SMOKE_PORT: "18095"
         run: |
           PGPASSWORD=market psql -h 127.0.0.1 -U market -d market -c "CREATE DATABASE market_fresh"
-          scripts/smoke-lgo.sh ./market-lgo
-      - name: Smoke on PostgreSQL (pb:import)
-        env:
-          DB_CONNECTION: postgres
-          DATABASE_URL: postgres://market:market@127.0.0.1:5432/market?sslmode=disable
-        run: scripts/smoke-lgo.sh ./market-lgo "$RUNNER_TEMP/pb_data"
-      - name: Import rehearsal (money data from PocketBase into SQLite and PostgreSQL, pb:verify, cabinets, /dl, rollback)
+          scripts/smoke.sh ./market
+      - name: Import rehearsal (PocketBase money data into SQLite and PostgreSQL, pb:verify, cabinets, /dl, rollback)
         env:
           REHEARSE_PG_URL: postgres://market:market@127.0.0.1:5432
-        run: scripts/rehearse-import.sh ./market ./market-lgo "$RUNNER_TEMP/rehearse"
+        run: |
+          scripts/rehearse/build-pocketbase.sh "$RUNNER_TEMP/pocketbase-market"
+          scripts/rehearse-import.sh "$RUNNER_TEMP/pocketbase-market" ./market "$RUNNER_TEMP/rehearse"
 
   windows:
-    name: Windows build + smoke (market-lgo)
+    name: Windows build + smoke (${{ matrix.variant }})
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [admin, headless]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           check-latest: true
-      - run: go build -o market.exe ./cmd/market
-      - run: go build -o market-lgo.exe ./cmd/market-lgo
+      - run: go build ${{ matrix.variant == 'headless' && '-tags headless' || '' }} -o market.exe ./cmd/market
       - name: Smoke
         shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
         run: |
-          export APP_ENV=local APP_DATA_DIR="$RUNNER_TEMP/lgo-data" APP_KEY="base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          export APP_ENV=local APP_DATA_DIR="$RUNNER_TEMP/market-data" APP_KEY="base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
           export ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD=owner-password-1
-          ./market-lgo.exe migrate -n && ./market-lgo.exe db:seed -n
-          ./market-lgo.exe serve --host 127.0.0.1 --port 18700 > "$RUNNER_TEMP/lgo.log" 2>&1 &
+          ./market.exe migrate -n && ./market.exe db:seed -n
+          ./market.exe serve --host 127.0.0.1 --port 18700 > "$RUNNER_TEMP/market.log" 2>&1 &
           pid=$!
           # The first start on Windows is slow (Defender scans the new binary): wait up to 120 s.
           for _ in $(seq 1 240); do curl -fsS http://127.0.0.1:18700/healthz >/dev/null 2>&1 && break; sleep 0.5; done
           code() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:18700$1"; }
           fail=0
-          for want in "200 /healthz" "200 /" "200 /catalog" "200 /sitemap.xml" "302 /admin" "200 /admin/login" "404 /products/missing"; do
+          if [[ "$VARIANT" == headless ]]; then admin="404 /admin" login="404 /admin/login"; else admin="302 /admin" login="200 /admin/login"; fi
+          for want in "200 /healthz" "200 /" "200 /catalog" "200 /sitemap.xml" "$admin" "$login" "404 /products/missing"; do
             got="$(code "${want#* }")"
             if [[ "$got" == "${want%% *}" ]]; then echo "ok   $want"; else echo "FAIL $want -> $got"; fail=1; fi
           done
           kill "$pid" 2>/dev/null || true
-          if [[ "$fail" != 0 ]]; then tail -n 60 "$RUNNER_TEMP/lgo.log"; exit 1; fi
+          if [[ "$fail" != 0 ]]; then tail -n 60 "$RUNNER_TEMP/market.log"; exit 1; fi

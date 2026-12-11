@@ -1,6 +1,6 @@
 // Package web is the storefront HTTP layer: plain net/http handlers that
-// render templ screens. PocketBase mounts them in cmd/market; tests use
-// them directly with fake readers.
+// render templ screens. bootstrap mounts them in the Laravel Go app; tests
+// use them directly with fake readers.
 package web
 
 import (

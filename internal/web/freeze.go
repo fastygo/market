@@ -12,7 +12,7 @@ import (
 	"github.com/fastygo/market/internal/web/screens"
 )
 
-// FreezeStore is the price freeze store (ADR-0037, platform/pb.Freezes).
+// FreezeStore is the price freeze store (ADR-0037, sqlstore.Freezes).
 type FreezeStore interface {
 	Request(ctx context.Context, req freeze.Request) (freeze.Outcome, error)
 	ByToken(ctx context.Context, token string) (freeze.Freeze, error)
@@ -30,7 +30,7 @@ type FreezeMailer interface {
 	FreezeEmail(ctx context.Context, out freeze.Outcome) error
 }
 
-// SaleModeSetter is the seller switch of an item (platform/pb.Authoring).
+// SaleModeSetter is the seller switch of an item (sqlstore.Authoring).
 type SaleModeSetter interface {
 	SetSaleMode(ctx context.Context, userID, itemID, mode string) (int, error)
 }

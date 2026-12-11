@@ -35,7 +35,7 @@ type Target struct {
 	EntitlementID, ReleaseID, StorageKey, Version string
 }
 
-// Store is implemented by platform/pb.
+// Store is implemented by internal/platform/sqlstore.
 type Store interface {
 	// DownloadTarget: the user's active entitlement for the product and
 	// its latest published release.

@@ -1,7 +1,7 @@
 // Package cabinet is the role model of the signed-in cabinet (ADR-0035):
 // one user may be a buyer, an editor, an author, a vendor (member of one
 // or more sellers) and a partner at once. Access is decided here and in
-// platform/pb; PocketBase API rules stay nil on every collection.
+// internal/platform/sqlstore.
 package cabinet
 
 import (
@@ -146,7 +146,7 @@ type Member struct {
 	UserID, Email, Name, Role string
 }
 
-// Store is implemented by platform/pb.
+// Store is implemented by internal/platform/sqlstore.
 type Store interface {
 	Principal(ctx context.Context, userID string) (Principal, error)
 	SetName(ctx context.Context, userID, name string) error

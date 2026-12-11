@@ -121,7 +121,7 @@ const (
 	MaxPage  = 100
 )
 
-// Reader is declared here (consumer side) and implemented by platform/pb.
+// Reader is declared here (consumer side) and implemented by internal/platform/sqlstore.
 type Reader interface {
 	Categories(ctx context.Context) ([]Category, error)
 	Category(ctx context.Context, slug string) (Category, error)

@@ -76,7 +76,7 @@ type Counts struct {
 	Releases                                  int // product_releases in review (ADR-0036)
 }
 
-// Store is implemented by platform/pb.
+// Store is implemented by internal/platform/sqlstore.
 type Store interface {
 	PublishedArticles(ctx context.Context, limit int) ([]Article, error)
 	Article(ctx context.Context, slug string) (Article, error)

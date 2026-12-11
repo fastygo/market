@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Breaking
+- PocketBase is gone (ADR-0040 phase 3): the PocketBase binary, `internal/platform/pb`,
+  `internal/migrations`, `internal/crmhost`, `internal/mail/pbmail`, `metrics/dbxmetrics`,
+  `scripts/loadtest` and the unused `internal/modules` are removed with the `pocketbase/*`
+  modules. `cmd/market-lgo` is now `cmd/market` (binary `market`), `scripts/smoke-lgo.sh` is
+  `scripts/smoke.sh`. A server on the PocketBase binary switches with the cut-over runbook
+  (`docs/migration-from-pocketbase.md`): new env (`APP_*`, `MARKET_SMTP_*`), `serve --host --port`
+  instead of `--http --dir`, `market pb:import` + `market pb:verify`, admin at `/admin`.
+- Production refuses to start with an unset or `pocketbase` mail provider and no
+  `MARKET_SMTP_HOST` (the PocketBase admin SMTP settings no longer exist).
+
 ### Changed
 - Managed API (`internal/managed`, Laravel Go build only): `orders:read` is never given to a token
   created without a scope list (`AgentScopes`, `managed:token-create` without `--scopes`), so an

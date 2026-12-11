@@ -123,7 +123,7 @@ type Candidate struct {
 	Amount                                                                    money.Money
 }
 
-// Store is implemented by platform/pb. Every method is one short write
+// Store is implemented by internal/platform/sqlstore. Every method is one short write
 // transaction or a read; none is called with a transaction open.
 type Store interface {
 	Storefront(ctx context.Context, code string) (Storefront, error)

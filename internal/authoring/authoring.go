@@ -108,7 +108,7 @@ const (
 	MaxImageBytesTotal = 100 << 20
 )
 
-// Store is implemented by platform/pb.
+// Store is implemented by internal/platform/sqlstore.
 type Store interface {
 	// SellerMember reports whether the user belongs to at least one seller.
 	SellerMember(ctx context.Context, userID string) (bool, error)

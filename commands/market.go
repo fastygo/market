@@ -20,7 +20,7 @@ import (
 	"github.com/fastygo/market/ui/dict"
 )
 
-// The operator commands of cmd/market (ADR-0035) as Laravel commands: `market role grant ...`
+// The operator commands (ADR-0035) as Laravel commands (the PocketBase binary had `market role grant ...`)
 // became `market role:grant ...` and so on; arguments and behaviour are the same.
 
 // command is a small laravel.Command with positional arguments and optional flags.

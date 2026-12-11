@@ -47,7 +47,7 @@ func demoAllowed(getenv func(string) string) error {
 // Demo accounts; the password comes from MARKET_DEMO_PASSWORD.
 var demoUsers = []string{"editor@example.com", "author@example.com", "vendor@example.com", "partner@example.com", "buyer@example.com"}
 
-// seedDemo is cmd/market's demo seed on the SQL stores: users for every role through the
+// seedDemo is the demo seed on the SQL stores: users for every role through the
 // application flow, a vendor store with two items and releases, two articles and a collection.
 func seedDemo(ctx context.Context, con *console.Console, password string) error {
 	users := &sqlstore.Users{}

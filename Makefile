@@ -1,6 +1,8 @@
 # Build-time tooling only; the runtime is the single Go binary (slo.md).
 TEMPL ?= templ
 BIN   ?= bin/market
+# TAGS=headless builds the market without the admin panel (make build TAGS=headless)
+TAGS  ?=
 
 .PHONY: all generate design uisem css editor editor-check ui8kit ui8px build test run verify clean
 
@@ -31,13 +33,13 @@ ui8kit:              ## reinstall the pinned UI8Kit templ kit from the registry
 	scripts/ui8kit.sh
 
 build:
-	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $(BIN) ./cmd/market
+	CGO_ENABLED=0 go build -tags "$(TAGS)" -trimpath -ldflags "-s -w" -o $(BIN) ./cmd/market
 
 test:
-	go test -race -count=1 -timeout 25m ./...
+	go test -tags "$(TAGS)" -race -count=1 -timeout 25m ./...
 
-run: build           ## local run on 127.0.0.1:8090 with data in ./pb_data
-	./$(BIN) serve --http 127.0.0.1:8090
+run: build           ## local run on 127.0.0.1:8090 with data in ./storage/app (APP_ENV=local)
+	APP_ENV=local ./$(BIN) serve --host 127.0.0.1 --port 8090
 
 verify:
 	scripts/verify.sh

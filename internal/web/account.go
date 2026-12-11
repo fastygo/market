@@ -66,7 +66,7 @@ type Cabinet struct {
 	SaleMode     SaleModeSetter
 }
 
-// AccountReader reads the cabinet data (platform/pb.Account).
+// AccountReader reads the cabinet data (sqlstore.Account).
 type AccountReader interface {
 	Orders(ctx context.Context, buyerID string) ([]account.Order, error)
 	Order(ctx context.Context, buyerID, number string) (account.Order, error)

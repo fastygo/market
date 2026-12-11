@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Smoke test of the Laravel Go market (ADR-0040): migrate, seed, optional pb:import, serve, then
+# Smoke test of the market (Laravel Go, ADR-0040): migrate, seed, optional pb:import, serve, then
 # check the public URLs, the admin login and every admin resource. Usage:
-#   scripts/smoke-lgo.sh <market-lgo binary> [pb_data dir]
+#   scripts/smoke.sh <market binary> [pb_data dir of a PocketBase market]
 # HEADLESS=1 checks a -tags headless build (no /admin). DB_CONNECTION=postgres + DATABASE_URL in the environment select PostgreSQL; the default is SQLite in a temp dir.
 # Without a pb_data dir the placeholder catalog is seeded (SEED_DEMO) and a fake-gateway purchase
 # runs end to end: checkout form, provider page, webhook, inbox/outbox ticks, receipt, ledger,
@@ -20,7 +20,7 @@ cd "$DIR"
 "$BIN" db:seed --no-interaction >/dev/null
 if [ -n "$PB" ]; then "$BIN" pb:import "$PB"; fi
 if [ -z "$PB" ]; then
-  # operator commands (cmd/market's role/seller/item/user/i18n/demo as Laravel commands)
+  # operator commands (role/seller/item/user/i18n/demo)
   cli() { if "$BIN" "$@" >/dev/null 2>&1; then echo "ok   cli $*"; else echo "FAIL cli $*"; fail_cli=1; fi; }
   fail_cli=0
   cli user:add ops@example.com

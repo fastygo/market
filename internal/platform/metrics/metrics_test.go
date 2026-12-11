@@ -1,7 +1,7 @@
 package metrics_test
 
 import (
-	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"net/http"
@@ -10,13 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
+	_ "modernc.org/sqlite"
 
 	"github.com/fastygo/market/internal/platform/metrics"
-	"github.com/fastygo/market/internal/platform/metrics/dbxmetrics"
-	"github.com/fastygo/market/internal/platform/pb"
-	"github.com/fastygo/market/internal/platform/pb/pbtest"
 )
 
 func TestCheckLoopback(t *testing.T) {
@@ -34,30 +30,25 @@ func TestCheckLoopback(t *testing.T) {
 }
 
 func TestDBAndTxMetrics(t *testing.T) {
-	app := pbtest.New(t)
+	pool, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
 	m := metrics.New()
-	dbxmetrics.InstrumentDB(m, map[string]*dbx.DB{
-		"concurrent":    app.ConcurrentDB().(*dbx.DB),
-		"nonconcurrent": app.NonconcurrentDB().(*dbx.DB),
-	})
+	m.RegisterDBStats(map[string]*sql.DB{"nonconcurrent": pool})
 	r, done := m.Start(httptest.NewRequest("GET", "/", nil))
-	var n int
 	for i := 0; i < 3; i++ {
-		if err := app.DB().NewQuery("SELECT count(*) FROM products").WithContext(r.Context()).Row(&n); err != nil {
-			t.Fatal(err)
-		}
+		m.Stmt(r.Context(), "concurrent", "query", 50*time.Microsecond, nil)
 	}
 	if got := metrics.QueryCount(r.Context()); got != 3 {
 		t.Fatalf("QueryCount = %d, want 3", got)
 	}
 	done("GET /{$}", 200)
 	m.Render("GET /{$}", time.Millisecond)
-
-	old, oldW := pb.TxStats, pb.TxLockWait
-	pb.TxStats, pb.TxLockWait = m.Tx, m.TxLockWait
-	t.Cleanup(func() { pb.TxStats, pb.TxLockWait = old, oldW })
-	_ = pb.RunTx(context.Background(), app, "test_ok", func(ctx context.Context, tx core.App) error { return nil })
-	_ = pb.RunTx(context.Background(), app, "test_fail", func(ctx context.Context, tx core.App) error { return errors.New("x") })
+	m.Tx("test_ok", time.Millisecond, 1, nil)
+	m.TxLockWait("test_ok", time.Microsecond)
+	m.Tx("test_fail", time.Millisecond, 1, errors.New("x"))
 
 	srv := httptest.NewServer(m.Handler())
 	defer srv.Close()

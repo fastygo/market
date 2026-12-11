@@ -56,7 +56,7 @@ type Item struct {
 	Entitlement          string // active, refunded, disputed, revoked; "" before payment
 }
 
-// Users is implemented by platform/pb over the users auth collection.
+// Users is implemented by internal/platform/sqlstore over the users table.
 type Users interface {
 	ByEmail(ctx context.Context, email string) (User, error)
 	ByID(ctx context.Context, id string) (User, error)

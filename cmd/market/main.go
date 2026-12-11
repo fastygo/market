@@ -1,11 +1,13 @@
-// Command market-lgo is the market on Laravel Go (ADR-0040): the storefront, the admin panel and SQLite or PostgreSQL in one binary. It replaces cmd/market (PocketBase) when the money path is ported.
+// Command market is the market on Laravel Go (ADR-0040): the storefront, the buyer and seller
+// cabinets, the money path, the managed API and MCP, and the admin panel (left out by the headless
+// build tag) with SQLite or PostgreSQL in one binary.
 //
-//	site                      serve (migrates and seeds first; AUTO_MIGRATE=false skips it)
-//	site dev                  serve on 127.0.0.1 with APP_ENV=local and APP_DEBUG=true
-//	site --preset blog        any preset: corporate, blog, shop, crm, kanban
-//	site admin:user EMAIL     create or change a panel account (password from a prompt or stdin)
-//	site --version            print the starter version
-//	site <command>            any Laravel command: migrate, db:seed, key:generate, route:list...
+//	market                       serve (migrates and seeds first; AUTO_MIGRATE=false skips it)
+//	market dev                   serve on 127.0.0.1 with APP_ENV=local and APP_DEBUG=true
+//	market admin:user EMAIL      create or change a panel account (password from a prompt or stdin)
+//	market pb:import PB_DATA     import a PocketBase market (pb:verify PB_DATA checks it)
+//	market --version             print the version
+//	market <command>             any Laravel command: migrate, db:seed, key:generate, route:list...
 package main
 
 import (

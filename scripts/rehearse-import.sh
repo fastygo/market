@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Import rehearsal (ADR-0040 cut-over): money data made by the PocketBase binary, imported into
-# the Laravel Go market on SQLite and (with DATABASE_URL) PostgreSQL, then checked.
+# the market (Laravel Go) on SQLite and (with DATABASE_URL) PostgreSQL, then checked.
 #
-#   scripts/rehearse-import.sh <market (PocketBase)> <market-lgo> [workdir]
+#   scripts/rehearse-import.sh <PocketBase market binary> <market binary> [workdir]
+#
+# The PocketBase binary is no longer on main: scripts/rehearse/build-pocketbase.sh builds it from
+# the last commit that had it (1536e70).
 #
 # 1. a fresh pb_data: demo seed, the fake gateway, extra accounts with passwords (CLI);
 # 2. rehearse/drive.py plays orders, refunds, a chargeback, a freeze, payouts, webhook replays and
 #    downloads over HTTP against the running PocketBase binary (only local data, no network);
-# 3. `market-lgo pb:import` on SQLite, and on PostgreSQL when REHEARSE_PG_URL is set;
-# 4. `market-lgo pb:verify` reconciles counts and money in minor units, rehearse/check.py logs in
+# 3. `market pb:import` on SQLite, and on PostgreSQL when REHEARSE_PG_URL is set;
+# 4. `market pb:verify` reconciles counts and money in minor units, rehearse/check.py logs in
 #    with the old passwords, replays /dl links and compares every cabinet page with the PocketBase
 #    page of the same account.
 # Nothing here touches a production server; the environment of the caller is not exported.

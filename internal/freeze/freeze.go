@@ -1,6 +1,6 @@
 // Package freeze is the price freeze domain (ADR-0037): a buyer keeps the
 // intro price of an item that is not on sale yet by confirming an email
-// address. The store (platform/pb) does the writes; this package holds the
+// address. The store (internal/platform/sqlstore) does the writes; this package holds the
 // types, the token helpers and the errors shared with web and notify.
 package freeze
 

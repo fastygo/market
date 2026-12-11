@@ -1,7 +1,11 @@
 # Deploy
 
-Single binary, built off-server (`make build`, `CGO_ENABLED=0`), copied to
-the host with its env file. No Node, Postgres or Redis on the host.
+Single binary `market` (Laravel Go, ADR-0040), built off-server
+(`make build`, `CGO_ENABLED=0`; `make build TAGS=headless` for a build
+without the admin panel), copied to the host with its env file. No Node or
+Redis on the host; SQLite by default, PostgreSQL with `DB_CONNECTION=postgres`.
+Moving a running PocketBase market: `docs/migration-from-pocketbase.md`,
+"Cut-over runbook".
 
 | File | Goes to |
 | --- | --- |
@@ -14,9 +18,14 @@ install -m 0755 bin/market /opt/market/market
 systemctl daemon-reload && systemctl enable --now market
 ```
 
-Backups of `/var/lib/market/pb_data` go to external storage in the same
+`serve` migrates and seeds on every start (both are idempotent); with
+`AUTO_MIGRATE=false` run `market migrate --force` before the restart.
+
+Backups of `/var/lib/market` (`database.sqlite` with SQLite: copy it with
+`sqlite3 database.sqlite ".backup ..."` or with the service stopped; or
+`pg_dump` with PostgreSQL; plus `media/`) go to external storage in the same
 jurisdiction (slo.md). Release files live in `MARKET_FILES_DIR` (default
-`<pb_data>/files`, include it in the backup) and are served on `/files/`
+`$APP_DATA_DIR/files`, include it in the backup) and are served on `/files/`
 with signed, expiring links, or, with `MARKET_S3_ENDPOINT`, in S3 under
 `MARKET_S3_PREFIX` with pre-signed URLs (ADR-0009). `serve` refuses to start
 in production without its required env (HANDOFF.md, start-up checks).
@@ -30,8 +39,8 @@ current source) and imported into the `ui_messages` collection:
 
 ```sh
 # on the host, as the market user, with the service env loaded
-/opt/market/market i18n check ru.json            # lists missing/unknown keys, exit 1 on gaps
-/opt/market/market i18n import ru ru.json --dir /var/lib/market/pb_data
+/opt/market/market i18n:check ru.json            # lists missing/unknown keys, exit 1 on gaps
+/opt/market/market i18n:import ru ru.json
 # then set MARKET_LOCALE=ru in /etc/market/market.env and restart the service
 ```
 
@@ -47,7 +56,7 @@ or the admin, not in the dictionary.
 ## Stores and releases (ADR-0035)
 
 - A store opened through a vendor application cannot sell until its VAT
-  status is recorded: `market seller vat <store-slug> yes|no` (the RU tax
+  status is recorded: `market seller:vat <store-slug> yes|no` (the RU tax
   policy refuses offers otherwise). The editor sees a message when publishing
   an item of such a store.
 - An item goes on sale only with a published release. Vendors upload `.zip`
@@ -72,9 +81,12 @@ The storefront sits behind Caddy (`via: 1.1 Caddy`). A reference file is
   hosts too. Do not add `preload` without a separate decision.
 - Unknown `Host` values must return 404 (see the catch-all in the example).
   Do not 308 them to `https://{host}/`.
-- Keep `/_/` and `/api/collections/_superusers*` off the public internet
-  (empty 404, no `via`). Directory listing for `/static` is disabled in
-  the app.
+- The admin panel is `/admin` (default build); restrict it by address at
+  the edge if wanted (commented example in the Caddyfile). Old PocketBase
+  paths: `/_/` and `/api/collections/...` no longer exist (404);
+  `/api/files/...` image links answer 301 to `/media/...`. Directory
+  listing for `/static` is disabled in the app.
+- Request bodies up to 513 MB for release uploads.
 - Caddy already encodes `zstd` and `gzip`; do not add Brotli or a CDN.
   Fonts and images are self-hosted (`/static/fonts`, `/media/covers`).
 
@@ -82,5 +94,5 @@ Optional on the host (not required to start the binary): Debian/Ubuntu
 package `webp` (`cwebp`). When present, product-cover derivatives are
 lossy WebP at quality 80; otherwise the binary writes lossless WebP
 (pure Go, `CGO_ENABLED=0`). `serve` derives missing covers in the
-background into `<pb_data>/media/covers` and never overwrites originals
-in PocketBase storage.
+background into `$APP_DATA_DIR/media/covers` and never overwrites
+originals.

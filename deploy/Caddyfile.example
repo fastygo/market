@@ -4,8 +4,10 @@
 #
 # Host addresses and upstreams below use documentation ranges (RFC 5737)
 # and example names. Replace them with the real site address, the
-# storefront upstream, and host-specific paths. Keep /_/ , superuser
-# API routes, and metrics/pprof off the public internet. Directory
+# storefront upstream, and host-specific paths. Keep metrics/pprof off
+# the public internet (the binary serves them on loopback only). The
+# admin panel is /admin (default build); restrict it here if the panel
+# should only be reachable from known addresses. Directory
 # listing is disabled in the app for /static; the edge does not serve
 # a file root for the storefront.
 
@@ -39,10 +41,15 @@ market.example.test {
 	header {
 		Strict-Transport-Security "max-age=15552000"
 	}
-	# PocketBase admin UI and superuser API stay off the public internet.
-	@admin path /_/ /_/* /api/collections/_superusers /api/collections/_superusers/*
-	handle @admin {
-		respond 404
+	# Optional: the admin panel only from known addresses (documentation range).
+	# @panel {
+	# 	path /admin /admin/*
+	# 	not remote_ip 198.51.100.0/24
+	# }
+	# respond @panel 404
+	# Release uploads are up to 512 MB (POST /seller/items/*/releases).
+	request_body {
+		max_size 513MB
 	}
 	# Example upstream (TEST-NET-1). Replace with the storefront address.
 	reverse_proxy 192.0.2.20:8090

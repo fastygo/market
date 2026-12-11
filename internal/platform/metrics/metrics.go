@@ -77,7 +77,7 @@ func New() *Metrics {
 			Name: "market_db_statement_errors_total", Help: "SQLite statement errors; reason=busy is SQLITE_BUSY / database is locked."},
 			[]string{"pool", "kind", "reason"}),
 		txDur: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "market_tx_duration_seconds", Help: "Write transaction time incl. lock wait and BUSY retries (pb.RunTx).",
+			Name: "market_tx_duration_seconds", Help: "Write transaction time incl. lock wait and BUSY retries (sqlstore transactions).",
 			Buckets: txBuckets}, []string{"name"}),
 		txWait: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: "market_tx_lock_wait_seconds", Help: "Time to get the SQLite write lock (BEGIN IMMEDIATE) per attempt.",
@@ -153,8 +153,7 @@ func (m *Metrics) Stmt(ctx context.Context, pool, kind string, d time.Duration, 
 	}
 }
 
-// RegisterDBStats exports the database/sql pool stats of named pools once (the PocketBase pools
-// of cmd/market: dbxmetrics.InstrumentDB).
+// RegisterDBStats exports the database/sql pool stats of named pools once.
 func (m *Metrics) RegisterDBStats(pools map[string]*sql.DB) {
 	m.dbOnce.Do(func() {
 		for name, db := range pools {
@@ -165,7 +164,7 @@ func (m *Metrics) RegisterDBStats(pools map[string]*sql.DB) {
 	})
 }
 
-// Tx matches pb.TxStats.
+// Tx matches sqlstore.TxStats.
 func (m *Metrics) Tx(name string, took time.Duration, attempts int, err error) {
 	m.txDur.WithLabelValues(name).Observe(took.Seconds())
 	if attempts > 1 {
@@ -180,7 +179,7 @@ func (m *Metrics) Tx(name string, took time.Duration, attempts int, err error) {
 	}
 }
 
-// TxLockWait matches pb.TxLockWait.
+// TxLockWait records the wait for the write lock of one transaction attempt.
 func (m *Metrics) TxLockWait(name string, d time.Duration) {
 	m.txWait.WithLabelValues(name).Observe(d.Seconds())
 }
