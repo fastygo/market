@@ -146,57 +146,116 @@ func (a *api) manifestOf(ctx context.Context) (Manifest, error) {
 	return m, nil
 }
 
-// openapi is the site's short self-description; the full document is ui8kit/contract
-// api/openapi.json.
-func (a *api) openapi(r *web.Request) *web.Response {
+// openapi is the site's own OpenAPI 3.1 document: every route this market serves under /api/v1,
+// with its scope. The full contract is ui8kit/contract api/openapi.json.
+func (a *api) openapi(r *web.Request) *web.Response { return web.JSON(a.openapiDoc()) }
+
+func (a *api) openapiDoc() map[string]any {
 	ref := func(name string) map[string]any {
 		return map[string]any{"$ref": "https://schema.buildy.tw/" + name + ".schema.json"}
 	}
+	obj := map[string]any{"type": "object"}
 	list := func(name string) map[string]any {
 		return map[string]any{"type": "object", "required": []string{"data", "page", "per_page", "total"}, "properties": map[string]any{
 			"data": map[string]any{"type": "array", "items": ref(name)}, "page": map[string]any{"type": "integer"},
 			"per_page": map[string]any{"type": "integer"}, "total": map[string]any{"type": "integer"}}}
 	}
-	get := func(summary, scope string, body map[string]any, param string) map[string]any {
-		ps := []map[string]any{}
-		if param != "" {
-			ps = append(ps, map[string]any{"name": param, "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
+	problem := map[string]any{"description": "Error", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/Problem"}}}}
+	paths := map[string]map[string]any{}
+	opID := func(method, path string) string {
+		id := strings.ToLower(method)
+		for _, part := range strings.Split(strings.Trim(path, "/"), "/") {
+			part = strings.NewReplacer("{", "by_", "}", "", ".", "_", "-", "_").Replace(part)
+			id += "_" + part
 		}
-		op := map[string]any{"summary": summary, "parameters": ps, "responses": map[string]any{
-			"200": map[string]any{"description": "OK", "content": map[string]any{"application/json": map[string]any{"schema": body}}},
-			"401": map[string]any{"description": "Unauthorized"}, "404": map[string]any{"description": "Not found"}}}
-		if scope != "" {
-			op["security"] = []map[string]any{{"bearer": []string{scope}}}
-		}
-		return map[string]any{"get": op}
+		return id
 	}
-	doc := map[string]any{
+	add := func(method, path, summary, scope string, ok map[string]any, okCode string) {
+		ps := []map[string]any{}
+		for _, part := range strings.Split(path, "/") {
+			if strings.HasPrefix(part, "{") {
+				ps = append(ps, map[string]any{"name": strings.Trim(part, "{}"), "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
+			}
+		}
+		resp := map[string]any{"401": problem, "403": problem, "404": problem}
+		switch {
+		case okCode != "" && ok != nil:
+			resp[okCode] = map[string]any{"description": "OK", "content": map[string]any{"application/json": map[string]any{"schema": ok}}}
+		case okCode != "":
+			resp[okCode] = map[string]any{"description": "Done"}
+		}
+		op := map[string]any{"operationId": opID(method, path), "summary": summary, "parameters": ps, "responses": resp}
+		switch {
+		case scope != "":
+			op["security"] = []map[string]any{{"bearer": []string{scope}}}
+			op["description"] = "Needs a token with " + scope + "."
+		case a.site.PublicRead:
+			op["security"] = []map[string]any{{"bearer": []string{}}, {}}
+			op["description"] = "Anonymous requests see published, public records (BUILDY_MANAGED_PUBLIC_READ=1)."
+		}
+		if paths[path] == nil {
+			paths[path] = map[string]any{}
+		}
+		paths[path][strings.ToLower(method)] = op
+	}
+	get := func(path, summary, scope string, ok map[string]any) { add("GET", path, summary, scope, ok, "200") }
+	get("/manifest", "Get the manifest (resources, scopes, codex manifests)", "", obj)
+	get("/openapi.json", "This document", "", obj)
+	get("/dictionary", "Get the UI dictionary", "", obj)
+	get("/entries", "List entries (kind, status, q, page, per_page)", "", list("entry"))
+	get("/entries/{id}", "Get an entry (id or slug)", "", ref("entry"))
+	get("/terms", "List terms", "", list("term"))
+	get("/terms/{id}", "Get a term", "", ref("term"))
+	get("/taxonomies", "List taxonomies", "", obj)
+	get("/comments", "List comments", "", list("comment"))
+	get("/comments/{id}", "Get a comment", "", ref("comment"))
+	get("/menus", "List menus", "", obj)
+	get("/menus/{id}", "Get a menu", "", ref("menu"))
+	get("/mcp-tools.json", "The MCP tools of POST /mcp (ui8kit/contract mcp-tools.json)", "", obj)
+	get("/settings", "Get the settings", "", ref("settings"))
+	get("/settings/{key}", "Get one setting (title, locale, language)", "settings:read", obj)
+	get("/content-types", "List runtime content types (none on the market)", "types:read", obj)
+	get("/content-types/{id}", "Get a runtime content type (none on the market)", "types:read", obj)
+	get("/revisions", "List revisions (none on the market)", "revisions:read", obj)
+	get("/revisions/{id}", "Get a revision", "revisions:read", obj)
+	add("GET", "/graph", "Content graph (not served: 501)", "graph:read", nil, "")
+	get("/media", "List media", "entries:read", list("media"))
+	get("/orders", "List orders", "orders:read", list("order"))
+	get("/orders/{id}", "Get an order (id or number)", "orders:read", ref("order"))
+	get("/tokens", "List managed tokens", "tokens:write", obj)
+	add("POST", "/tokens", "Create a managed token (the secret is shown once)", "tokens:write", obj, "201")
+	add("DELETE", "/tokens/{id}", "Revoke a managed token", "tokens:write", nil, "204")
+	paths["/tokens"]["post"].(map[string]any)["requestBody"] = map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{
+		"type": "object", "required": []string{"name"}, "properties": map[string]any{"name": map[string]any{"type": "string"},
+			"scopes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "days": map[string]any{"type": "integer"}}}}}}
+	for _, w := range writeRoutes {
+		add(w.method, w.path, "Read only on the market: answers 405 read_only", w.scope, nil, "")
+		op := paths[w.path][strings.ToLower(w.method)].(map[string]any)
+		op["responses"].(map[string]any)["405"] = problem
+	}
+	pathsAny := map[string]any{}
+	for k, v := range paths {
+		pathsAny[k] = v
+	}
+	anon := "Every route needs a Bearer token (401 without one)."
+	if a.site.PublicRead {
+		anon = "Routes without a scope also answer anonymous requests with published, public records."
+	}
+	return map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{"title": "Market managed API", "version": cmpStr(a.site.Version, "0.0.0"),
-			"description": "Codex " + CodexVersion + " records of this market (read only). Without a token: published content only; " +
-				"orders need a token with orders:read (never in the default agent scopes). Write routes answer 405 read_only. Full document: https://github.com/ui8kit/contract/blob/main/api/openapi.json"},
-		"servers": []map[string]any{{"url": Prefix}},
-		"paths": map[string]any{
-			"/entries":        get("List entries", "", list("entry"), ""),
-			"/entries/{id}":   get("Get an entry", "", ref("entry"), "id"),
-			"/terms":          get("List terms", "", list("term"), ""),
-			"/terms/{id}":     get("Get a term", "", ref("term"), "id"),
-			"/comments":       get("List comments", "", list("comment"), ""),
-			"/menus/{id}":     get("Get a menu", "", ref("menu"), "id"),
-			"/settings":       get("Get the settings", "", ref("settings"), ""),
-			"/settings/{key}": get("Get one setting (title, locale, language)", "settings:read", map[string]any{"type": "object"}, "key"),
-			"/taxonomies":     get("List taxonomies", "", map[string]any{"type": "object"}, ""),
-			"/menus":          get("List menus", "", map[string]any{"type": "object"}, ""),
-			"/media":          get("List media", "entries:read", list("media"), ""),
-			"/dictionary":     get("Get the UI dictionary", "", map[string]any{"type": "object"}, ""),
-			"/manifest":       get("Get the manifest", "", map[string]any{"type": "object"}, ""),
-			"/mcp-tools.json": get("The MCP tools of POST /mcp (ui8kit/contract mcp-tools.json)", "", map[string]any{"type": "object"}, ""),
-			"/content-types":  get("List runtime content types (none on the market)", "types:read", map[string]any{"type": "object"}, ""),
-			"/revisions":      get("List revisions (none on the market)", "revisions:read", map[string]any{"type": "object"}, ""),
-			"/orders":         get("List orders", "orders:read", list("order"), ""),
-			"/orders/{id}":    get("Get an order (id or number)", "orders:read", ref("order"), "id"),
+			"license": map[string]any{"name": "Apache-2.0", "identifier": "Apache-2.0"},
+			"description": "Codex " + CodexVersion + " records of this market (read only). " + anon +
+				" Tokens: `market managed:token-create`. A token without entries:read sees what the storefront shows; " +
+				"orders need orders:read (never in the default agent scopes). MCP: POST /mcp (streamable HTTP, same token). " +
+				"Full contract: https://github.com/ui8kit/contract/blob/main/api/openapi.json"},
+		"servers":  []map[string]any{{"url": Prefix}},
+		"security": []map[string]any{{"bearer": []string{}}},
+		"paths":    pathsAny,
+		"components": map[string]any{
+			"securitySchemes": map[string]any{"bearer": map[string]any{"type": "http", "scheme": "bearer", "description": "A managed token (bty_...)"}},
+			"schemas": map[string]any{"Problem": map[string]any{"type": "object", "required": []string{"error"}, "properties": map[string]any{
+				"error": map[string]any{"type": "string"}, "message": map[string]any{"type": "string"}, "scope": map[string]any{"type": "string"}}}},
 		},
-		"components": map[string]any{"securitySchemes": map[string]any{"bearer": map[string]any{"type": "http", "scheme": "bearer"}}},
 	}
-	return web.JSON(doc)
 }

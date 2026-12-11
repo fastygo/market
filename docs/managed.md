@@ -23,6 +23,55 @@ through its offers). `entries:read` (the default agent scopes) also reads drafts
 `MARKET_OPERATOR_TOKEN` is not a managed token: it only signs the operator endpoints (refunds);
 BuildY uses a token made with `managed:token-create`.
 
+## Connect an agent (MCP or REST)
+
+1. Issue a token on the server, as the service user with the service env (the secret is printed
+   once, as JSON, and stored only as a hash). The managed commands exist with `BUILDY_MANAGED=1`.
+
+   ```sh
+   runuser -u market -- sh -c 'set -a; . /etc/market/market.env; set +a; exec /opt/market/market \
+     managed:token-create --name my-agent --days 30 \
+     --scopes entries:read,terms:read,comments:read,menus:read,settings:read'
+   ```
+
+   Least privilege for a reading agent is the list above. Without `--scopes` a token gets the
+   default agent scopes (every contract scope, write scopes included, which only ever answer
+   `read_only`; never `orders:read`, `users:read`, `tokens:write`). `--days` defaults to 90.
+   `managed:token-list` shows tokens without secrets; `managed:token-revoke <id>` ends one.
+   `MARKET_OPERATOR_TOKEN` is **not** a managed token (it signs refunds only) and gets 401 here.
+2. Give the agent the URL and the token. Keep the token in the client's secret store, not in a
+   prompt or a repo.
+
+   | | |
+   |---|---|
+   | MCP endpoint | `POST https://<site>/mcp`: streamable HTTP, JSON responses (no SSE stream; `GET /mcp` answers 405), stateless (no `Mcp-Session-Id`) |
+   | Header | `Authorization: Bearer bty_...`; send `Content-Type: application/json` and `Accept: application/json, text/event-stream` |
+   | Protocol | `initialize` (for example protocol `2025-06-18`; the answer names the version used), `notifications/initialized` (202), `tools/list` (37 tools), `tools/call`, `ping` |
+   | REST | `https://<site>/api/v1/...`; the self-description is `GET /api/v1/openapi.json` (OpenAPI 3.1, needs a token too) |
+
+   A client config (Cursor, Claude Code and other MCP clients with remote HTTP servers):
+
+   ```json
+   { "mcpServers": { "market": { "url": "https://<site>/mcp",
+       "headers": { "Authorization": "Bearer ${MARKET_MCP_TOKEN}" } } } }
+   ```
+3. Check it:
+
+   ```sh
+   curl -s https://<site>/mcp -H "Authorization: Bearer $MARKET_MCP_TOKEN" \
+     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_entries","arguments":{"kind":"product","per_page":2}}}'
+   ```
+
+A 401 means no, an unknown, a revoked or an expired token; a 403 names the missing scope. The
+server instructions in the `initialize` answer come from the shared contract and mention write
+tools: on the market every write tool answers `read_only`.
+
+`openapi.json` takes the write routes from the router's own `writeRoutes` table and lists the read
+routes next to `routes()`; `scripts/smoke.sh` calls every operation in it and validates it with
+`openapi-spec-validator` (CI). Redocly `lint` reports no errors; its `operation-2xx-response`
+warnings are the read-only write routes and `/graph`, which never succeed on purpose.
+
 ## Tokens and scopes
 
 `market managed:token-create --name <n> [--scopes a,b]`, `managed:token-list`,

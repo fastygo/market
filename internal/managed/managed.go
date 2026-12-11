@@ -118,17 +118,7 @@ func (a *api) routes(route *routing.Router) {
 	route.Delete("/tokens/{id}", require("tokens:write", a.revokeToken)).Name("api.tokens.destroy")
 	// the contract's write routes: read only on the market (content has moderation and money
 	// rules the panel and the cabinets apply)
-	for _, w := range []struct{ method, path, scope string }{
-		{"POST", "/entries", "entries:write"}, {"PUT", "/entries/{id}", "entries:write"},
-		{"PATCH", "/entries/{id}", "entries:write"}, {"DELETE", "/entries/{id}", "entries:write"},
-		{"POST", "/terms", "terms:write"}, {"PUT", "/terms/{id}", "terms:write"}, {"DELETE", "/terms/{id}", "terms:write"},
-		{"POST", "/comments", "comments:write"}, {"PUT", "/comments/{id}", "comments:write"},
-		{"DELETE", "/comments/{id}", "comments:write"}, {"PUT", "/menus/{id}", "menus:write"},
-		{"PUT", "/settings", "settings:write"}, {"PUT", "/settings/{key}", "settings:write"},
-		{"POST", "/media", "media:write"}, {"DELETE", "/media/{id}", "media:write"},
-		{"POST", "/content-types", "types:write"}, {"PUT", "/content-types/{id}", "types:write"},
-		{"DELETE", "/content-types/{id}", "types:write"}, {"POST", "/revisions/{id}/restore", "entries:write"},
-	} {
+	for _, w := range writeRoutes {
 		h := require(w.scope, readOnly)
 		switch w.method {
 		case "POST":
@@ -141,4 +131,18 @@ func (a *api) routes(route *routing.Router) {
 			route.Delete(w.path, h)
 		}
 	}
+}
+
+// writeRoutes are the contract's write routes: each needs its scope and answers 405 read_only on
+// the market. openapi.json lists them from this table.
+var writeRoutes = []struct{ method, path, scope string }{
+	{"POST", "/entries", "entries:write"}, {"PUT", "/entries/{id}", "entries:write"},
+	{"PATCH", "/entries/{id}", "entries:write"}, {"DELETE", "/entries/{id}", "entries:write"},
+	{"POST", "/terms", "terms:write"}, {"PUT", "/terms/{id}", "terms:write"}, {"DELETE", "/terms/{id}", "terms:write"},
+	{"POST", "/comments", "comments:write"}, {"PUT", "/comments/{id}", "comments:write"},
+	{"DELETE", "/comments/{id}", "comments:write"}, {"PUT", "/menus/{id}", "menus:write"},
+	{"PUT", "/settings", "settings:write"}, {"PUT", "/settings/{key}", "settings:write"},
+	{"POST", "/media", "media:write"}, {"DELETE", "/media/{id}", "media:write"},
+	{"POST", "/content-types", "types:write"}, {"PUT", "/content-types/{id}", "types:write"},
+	{"DELETE", "/content-types/{id}", "types:write"}, {"POST", "/revisions/{id}/restore", "entries:write"},
 }

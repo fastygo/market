@@ -48,6 +48,9 @@ fail=0
 check() { local want=$1 url=$2 got; got=$(curl -s -b "$DIR/cj" -o /dev/null -w '%{http_code}' "$B$url"); \
   if [ "$got" != "$want" ]; then echo "FAIL $url: $got (want $want)"; fail=1; else echo "ok   $got $url"; fi; }
 for u in / /catalog /blog /collections /sitemap.xml /robots.txt /healthz; do check 200 $u; done
+robots=$(curl -s "$B/robots.txt")
+case "$robots" in *'Disallow: /admin'*'Disallow: /api/'*'Disallow: /mcp'*) echo "ok   robots.txt closes /admin /api/ /mcp";; *) echo "FAIL robots.txt: $robots"; fail=1;; esac
+if curl -s "$B/sitemap.xml" | grep -q '<lastmod>'; then echo "ok   sitemap.xml has lastmod"; else echo "FAIL sitemap.xml: no lastmod"; fail=1; fi
 check 404 /products/no-such-product
 if [ -n "${HEADLESS:-}" ]; then
   check 404 /admin; check 404 /admin/login
@@ -133,12 +136,45 @@ if [ "$BUILDY_MANAGED" = 1 ]; then
   if [ "$(grep -o '"inputSchema"' "$DIR/api.json" | wc -l)" != 37 ]; then
     echo "FAIL api /mcp-tools.json: not the 37 contract tools"; fail=1; fi
   api 200 "/openapi.json" openapi -H "Authorization: Bearer $ATOK"
+  # the document is OpenAPI 3.1 and every operation in it is a real route (JSON answer, never the
+  # router's plain-text 404); write routes only ever answer 403/405 to this token
+  cp "$DIR/api.json" "$DIR/openapi.json"
+  if out=$(python3 - "$DIR/openapi.json" "$B/api/v1" "$ATOK" <<'PY'
+import json, sys, urllib.request, urllib.error
+doc = json.load(open(sys.argv[1])); base, tok = sys.argv[2], sys.argv[3]
+assert doc.get("openapi", "").startswith("3."), "no openapi 3.x key"
+assert len(doc.get("paths", {})) >= 20, "too few paths"
+bad = []
+for path, ops in doc["paths"].items():
+    for method in ops:
+        req = urllib.request.Request(base + path.replace("{key}", "title").replace("{id}", "x"), method=method.upper(),
+                                     headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"},
+                                     data=b"{}" if method in ("post", "put", "patch") else None)
+        try:
+            r = urllib.request.urlopen(req); ct = r.headers.get("Content-Type", ""); code = r.status
+        except urllib.error.HTTPError as e:
+            ct = e.headers.get("Content-Type", ""); code = e.code
+        if "json" not in ct and code != 204:
+            bad.append(f"{method.upper()} {path} -> {code} {ct}")
+print("; ".join(bad) if bad else f"{sum(len(o) for o in doc['paths'].values())} operations")
+sys.exit(1 if bad else 0)
+PY
+  ); then echo "ok   openapi.json: 3.x, $out answer JSON"; else echo "FAIL openapi.json: $out"; fail=1; fi
+  if command -v openapi-spec-validator >/dev/null 2>&1; then
+    if openapi-spec-validator "$DIR/openapi.json" >/dev/null 2>&1; then echo "ok   openapi-spec-validator"; else echo "FAIL openapi-spec-validator"; fail=1; fi
+  fi
   api 200 "/media?per_page=100" media -H "Authorization: Bearer $TOK"
   api 200 "/settings/title" setting -H "Authorization: Bearer $ATOK"
   api 200 "/content-types" content-types -H "Authorization: Bearer $ATOK"
   api 200 "/revisions" revisions -H "Authorization: Bearer $ATOK"
   api 405 "/settings/title" "" -X PUT -H "Authorization: Bearer $ATOK"
   api 403 "/tokens" "" -H "Authorization: Bearer $ATOK"
+  # MCP streamable HTTP handshake: initialize, notifications/initialized (202), GET is 405 (no SSE)
+  got=$(curl -s -X POST -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' $B/mcp \
+    -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}')
+  case "$got" in *'"protocolVersion"'*'"serverInfo"'*) echo "ok   mcp initialize";; *) echo "FAIL mcp initialize: ${got:0:200}"; fail=1;; esac
+  got=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' $B/mcp -d '{"jsonrpc":"2.0","method":"notifications/initialized"}')
+  if [ "$got" = 202 ]; then echo "ok   mcp notifications/initialized 202"; else echo "FAIL mcp notifications/initialized: $got"; fail=1; fi
   mcp() { local name=$1 args=$2 want=$3 got
     got=$(curl -s -X POST -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' $B/mcp \
       -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$name\",\"arguments\":$args}}")

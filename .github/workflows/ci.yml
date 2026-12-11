@@ -97,6 +97,8 @@ jobs:
           "$PB" superuser upsert admin@example.com a-long-password-1 --dir "$RUNNER_TEMP/pb_data"
       - name: Build
         run: go build ${{ matrix.mode == 'headless' && '-tags headless' || '' }} -o market ./cmd/market
+      - name: OpenAPI validator (smoke.sh validates /api/v1/openapi.json with it)
+        run: pipx install openapi-spec-validator==0.9.0
       - name: Fresh database
         env:
           HEADLESS: ${{ matrix.mode == 'headless' && '1' || '' }}
