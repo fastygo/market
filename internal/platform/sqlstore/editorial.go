@@ -1,9 +1,11 @@
 package sqlstore
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -132,12 +134,12 @@ func (e *Editorial) PublishedArticles(ctx context.Context, limit int) ([]editori
 	if limit <= 0 {
 		limit = 500
 	}
-	return e.articles(ctx, ` AND e.status = 'published'`, "e.published_at DESC", limit)
+	return e.articles(ctx, ` AND e.status = 'published'`, "e.published_at DESC NULLS LAST", limit)
 }
 
 // Article implements editorial.Store (published only).
 func (e *Editorial) Article(ctx context.Context, slug string) (editorial.Article, error) {
-	out, err := e.articles(ctx, ` AND e.status = 'published' AND e.slug = ?`, "e.published_at DESC", 1, slug)
+	out, err := e.articles(ctx, ` AND e.status = 'published' AND e.slug = ?`, "e.published_at DESC NULLS LAST", 1, slug)
 	if err != nil {
 		return editorial.Article{}, err
 	}
@@ -335,6 +337,16 @@ func (e *Editorial) Pages(ctx context.Context) ([]editorial.Page, error) {
 	for _, r := range rows {
 		out = append(out, r.toDomain())
 	}
+	// PocketBase listed pages by kind, then slug ("info" before "legal")
+	kind := func(p editorial.Page) string {
+		if p.Kind == "" {
+			return "info"
+		}
+		return p.Kind
+	}
+	slices.SortStableFunc(out, func(a, b editorial.Page) int {
+		return cmp.Or(strings.Compare(kind(a), kind(b)), strings.Compare(a.Slug, b.Slug))
+	})
 	return out, nil
 }
 

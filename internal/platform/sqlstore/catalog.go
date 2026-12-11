@@ -179,15 +179,15 @@ func (c *Catalog) Products(ctx context.Context, currency string, f catalog.Filte
 	}
 	switch f.Sort {
 	case "price":
-		q += ` ORDER BY price_minor ASC, e.published_at DESC`
+		q += ` ORDER BY price_minor ASC, e.published_at DESC NULLS LAST`
 	case "-price":
-		q += ` ORDER BY price_minor DESC, e.published_at DESC`
+		q += ` ORDER BY price_minor DESC, e.published_at DESC NULLS LAST`
 	case "popular":
-		q += ` ORDER BY d.sales_count DESC, e.published_at DESC`
+		q += ` ORDER BY d.sales_count DESC, e.published_at DESC NULLS LAST`
 	case "rating":
-		q += ` ORDER BY d.rating_avg DESC, d.rating_count DESC, e.published_at DESC`
+		q += ` ORDER BY d.rating_avg DESC, d.rating_count DESC, e.published_at DESC NULLS LAST`
 	default:
-		q += ` ORDER BY e.published_at DESC, e.created_at DESC`
+		q += ` ORDER BY e.published_at DESC NULLS LAST, e.created_at DESC`
 	}
 	limit := f.Limit
 	if limit <= 0 || limit > 100 {

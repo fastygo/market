@@ -44,6 +44,10 @@ type Options struct {
 	PBDir string
 	// DataDir is $APP_DATA_DIR; files go to DataDir/media.
 	DataDir string
+	// FilesFrom is the folder of the release files of the PocketBase market (MARKET_FILES_DIR of
+	// the old deployment; default PBDir/files). FilesDir is where the new one keeps them
+	// (MARKET_FILES_DIR, default DataDir/files); empty with S3 storage: the bucket is shared as it is.
+	FilesFrom, FilesDir string
 	// Locale is the Codex locale of imported content ("und" when empty).
 	Locale string
 	// Log receives one line per table and per skipped row (nil: discard).
@@ -55,6 +59,8 @@ type Report struct {
 	Rows    map[string]int
 	Skipped map[string]int
 	Files   int
+	// Releases counts the release files copied to FilesDir.
+	Releases int
 }
 
 // custom tables are filled by their own code, not by the generic copy.
@@ -163,7 +169,16 @@ func Run(ctx context.Context, opt Options) (Report, error) {
 		// sellers and offers are also Codex entries of kind seller / offer (codex commerce manifest)
 		return sqlstore.SyncKinds(ctx)
 	})
-	return im.report, err
+	if err != nil {
+		return im.report, err
+	}
+	// the release files (what /dl serves) are not in the database: copy them after it committed
+	n, err := CopyReleaseFiles(opt.FilesFrom, opt.FilesDir, opt.PBDir)
+	im.report.Releases = n
+	if err != nil {
+		return im.report, fmt.Errorf("pbimport: release files: %w", err)
+	}
+	return im.report, nil
 }
 
 // record is one PocketBase row as column -> value.
@@ -474,4 +489,46 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// CopyReleaseFiles copies the release files of the PocketBase market into the folder the new
+// deployment serves them from. from defaults to pbDir/files; nothing is copied when to is empty
+// (S3 storage) or both are the same folder. Existing files of the same size are kept.
+func CopyReleaseFiles(from, to, pbDir string) (int, error) {
+	if from == "" {
+		from = filepath.Join(pbDir, "files")
+	}
+	if to == "" {
+		return 0, nil
+	}
+	if a, err := filepath.Abs(from); err == nil {
+		if b, err := filepath.Abs(to); err == nil && a == b {
+			return 0, nil
+		}
+	}
+	if st, err := os.Stat(from); err != nil || !st.IsDir() {
+		return 0, nil
+	}
+	n := 0
+	err := filepath.WalkDir(from, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(from, path)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(to, rel)
+		if a, err := os.Stat(path); err == nil {
+			if b, err := os.Stat(dst); err == nil && a.Size() == b.Size() {
+				return nil
+			}
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+			return err
+		}
+		n++
+		return copyFile(path, dst)
+	})
+	return n, err
 }

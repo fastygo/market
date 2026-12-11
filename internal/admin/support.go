@@ -33,6 +33,40 @@ func SupportRoutes(route *routing.Router, dataDir string) {
 		}
 		return web.File(path).WithHeader("X-Content-Type-Options", "nosniff")
 	}).Name("media.show")
+	// the PocketBase market served its files at /api/files/<collection id>/<record id>/<file>; pages,
+	// emails and search indexes still point there after the import (pb:import names the media file
+	// <record id>-<file>, see LegacyMediaName)
+	route.Get("/api/files/{collection}/{record}/{file}", func(r *web.Request) *web.Response {
+		name := LegacyMediaName(r.PathValue("record"), r.PathValue("file"))
+		if !validMediaName(name) {
+			return web.Abort(http.StatusNotFound)
+		}
+		res := web.Redirect("/media/" + name)
+		res.Status = http.StatusMovedPermanently
+		return res
+	}).Name("media.legacy")
+}
+
+// LegacyMediaName is the media file name pb:import gives a PocketBase file: the record id and the
+// file name joined by a dash, any other character replaced by a dash, under 64 characters.
+func LegacyMediaName(recordID, file string) string {
+	var b strings.Builder
+	for _, c := range recordID + "-" + file {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-' {
+			b.WriteRune(c)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	s := b.String()
+	if len(s) > 63 {
+		ext := filepath.Ext(s)
+		if len(ext) > 10 {
+			ext = ""
+		}
+		s = s[:63-len(ext)] + ext
+	}
+	return s
 }
 
 // MediaDir is $APP_DATA_DIR/media (storage/app/media when the data folder is unset).

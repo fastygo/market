@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -61,7 +62,7 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Commands: append(commands.All, &pbimport.Command{DataDir: func(ctx context.Context) string {
 			return services.From(ctx).DataDir
-		}}),
+		}, FilesDir: releaseFilesDir}, &pbimport.VerifyCommand{FilesDir: releaseFilesDir}),
 
 		Configure: func(cfg *config.Config, env *config.Env) { cfg.Database.Default = "" },
 		Services:  laravel.BuildServices(services.New),
@@ -216,4 +217,14 @@ func Storefront(ctx context.Context, s *services.Services, com *marketapp.Commer
 		h.Extend(func(m *http.ServeMux) { crm.Mount(m, sqlstore.CRM{}, sales) })
 	}
 	return h, nil
+}
+
+// releaseFilesDir is where this deployment keeps release files (MARKET_FILES_DIR, default
+// $APP_DATA_DIR/files); "" with S3 storage, where the bucket is shared as it is.
+func releaseFilesDir(ctx context.Context) string {
+	cfg, err := marketapp.LoadConfig(os.Getenv, services.From(ctx).DataDir)
+	if err != nil || cfg.S3 != nil {
+		return ""
+	}
+	return cfg.FilesDir
 }

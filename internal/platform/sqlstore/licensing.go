@@ -35,7 +35,7 @@ func (d *Downloads) DownloadTarget(ctx context.Context, userID, slug string) (li
 		JOIN entries p ON p.id = e.product_id AND p.kind = 'product'
 		JOIN product_releases r ON r.product_id = p.id AND r.status = 'published' AND r.storage_key != ''
 		WHERE e.customer_id = {:u} AND p.slug = {:s} AND e.status = 'active'
-		ORDER BY r.released_at DESC, r.created_at DESC LIMIT 1`, P{"u": userID, "s": slug})
+		ORDER BY r.released_at DESC NULLS LAST, r.created_at DESC LIMIT 1`, P{"u": userID, "s": slug})
 	if errors.Is(err, sql.ErrNoRows) {
 		return licensing.Target{}, licensing.ErrNoEntitlement
 	}
