@@ -1,6 +1,6 @@
 // Package marketapp wires the market's commerce (ordering, payments, licensing, receipts, price
 // freezes, mail, the buyer cabinet) on the SQL adapters for the Laravel Go binary (ADR-0040). It
-// mirrors cmd/market's wire() without PocketBase: same env, same services, the outbox and inbox
+// mirrors the wire() of the former PocketBase binary: same env, same services, the outbox and inbox
 // workers and the four cron jobs as Laravel ticks.
 package marketapp
 
@@ -135,7 +135,7 @@ func Build(o Options) (*Commerce, error) {
 	}
 	users := &sqlstore.Users{Key: cfg.SessionKey}
 	magic := account.Magic{Key: cfg.SessionKey}
-	next, err := mailSender(getenv, o.DataDir, log)
+	next, err := mailSender(getenv, o.DataDir, cfg.Dev, log)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func Build(o Options) (*Commerce, error) {
 // from the database when the storefront starts).
 func (c *Commerce) SetDict(d *i18n.Dict) { c.Notify.Dict = d }
 
-// Ticks are the workers and cron jobs of cmd/market as Laravel ticks of the server process:
+// Ticks are the workers and cron jobs of the market as Laravel ticks of the server process:
 // one inbox and one outbox drain every 2 s, payment timeouts every minute, price freezes and
 // reconciliation every 5 minutes.
 func (c *Commerce) Ticks() []laravel.Tick {
@@ -308,8 +308,10 @@ func yooKassa(getenv func(string) string, publicURL string, ip clientip.Resolver
 }
 
 // mailSender builds the transport (ADR-0026): smtp (MARKET_SMTP_*), unisender, resend or file.
-// The default is smtp when MARKET_SMTP_HOST is set, else file (development).
-func mailSender(getenv func(string) string, dataDir string, log *slog.Logger) (mail.Sender, error) {
+// The default is smtp when MARKET_SMTP_HOST is set, else file in development. In production an
+// unset provider or the PocketBase one ("pocketbase", the SMTP account of the PocketBase admin
+// UI, gone with it) needs MARKET_SMTP_HOST: mail is never written to files silently.
+func mailSender(getenv func(string) string, dataDir string, dev bool, log *slog.Logger) (mail.Sender, error) {
 	from, name := getenv("MARKET_MAIL_FROM"), getenv("MARKET_MAIL_FROM_NAME")
 	fileSender := func() mail.Sender {
 		dir := getenv("MARKET_MAIL_DIR")
@@ -320,9 +322,13 @@ func mailSender(getenv func(string) string, dataDir string, log *slog.Logger) (m
 	}
 	p := getenv("MARKET_MAIL_PROVIDER")
 	if p == "" || p == "pocketbase" {
-		p = "file"
-		if getenv("MARKET_SMTP_HOST") != "" {
+		switch {
+		case getenv("MARKET_SMTP_HOST") != "":
 			p = "smtp"
+		case dev:
+			p = "file"
+		default:
+			return nil, fmt.Errorf("MARKET_MAIL_PROVIDER=%q needs MARKET_SMTP_HOST (with MARKET_SMTP_PORT, MARKET_SMTP_USERNAME, MARKET_SMTP_PASSWORD) in production: the PocketBase mail settings are gone; or set MARKET_MAIL_PROVIDER=unisender|resend|file", p)
 		}
 	}
 	switch p {
