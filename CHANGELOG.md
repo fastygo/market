@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Added
+- Import rehearsal and cut-over runbook (`docs/migration-from-pocketbase.md`): `scripts/rehearse-import.sh`
+  (a PocketBase binary makes orders, refunds, a chargeback, a frozen price, payouts and webhook
+  replays; `pb:import` into SQLite and PostgreSQL; 80 cabinet pages, old passwords, `/dl` links,
+  webhook replays and a new purchase are checked; pb_data is proven untouched), a CI step on the
+  `postgres` job, `pb:verify <pb_data>` (counts, every mapped column, money sums in minor units,
+  release files) and `pb:import --files`. PocketBase is not removed.
 - Laravel Go build `cmd/market-lgo` next to the PocketBase `cmd/market` (ADR-0040): Codex v0.4
   schema for content (entries, terms, comments, media) and contract managed/v1 names for commerce
   (orders with `order_lines`, payments, refunds, entitlements), SQLite and PostgreSQL from one
@@ -38,6 +44,11 @@
   on the Laravel Go panel views, in CI; `--screens` reports the app screens (no 8+4 rule there).
 - Sellers and offers saved in the Laravel Go panel get their Codex `entries` row (kind seller /
   offer) on save; `SyncKinds` drops the rows of deleted ones.
+
+### Fixed
+- `pb:import` copies the release archives (`pb_data/files`) so `/dl` serves imported licenses;
+  `/api/files/...` image URLs of PocketBase redirect to `/media/...`; PostgreSQL lists unpublished
+  entries last in "Newest" (`NULLS LAST`); the editor's page list is ordered by kind and slug.
 
 ### Removed
 - The committed `market` binary (now ignored).

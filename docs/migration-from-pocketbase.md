@@ -42,9 +42,12 @@ done; nothing in phase 1 changes `cmd/market`, `internal/platform/pb` or `intern
    Cyrillic search is case-insensitive on SQLite (`internal/platform/sqlitefold`).
    Panel saves of sellers and offers keep their entries rows in sync.
    Remaining: the UI8Kit template pass.
-3. **Cut-over.** A production import
-   rehearsal on a copy of `pb_data`, then delete `cmd/market`, `internal/platform/pb`,
-   `internal/migrations`, the PocketBase dependency, and rename `cmd/market-lgo` to `market`.
+3. **Cut-over.** Rehearsed (`scripts/rehearse-import.sh`, CI job `postgres`): a PocketBase binary
+   makes money data, `pb:import` loads it into SQLite and PostgreSQL, `pb:verify` and the cabinets
+   agree (see [Cut-over runbook](#cut-over-runbook)). **Not done yet, on purpose:** StorEEE
+   production deploys from `cmd/market` for the 15.12.2026 deadline, so nothing is removed before
+   that launch. After it: switch production with the runbook, then the
+   [removal and rename](#removal-and-rename-after-the-cut-over).
 
 ## Inventory of the PocketBase market
 
@@ -81,7 +84,7 @@ bcrypt hash, so buyers sign in with the same password.
 | Market table | PocketBase source | Columns (target ← source when renamed) | Notes |
 | --- | --- | --- | --- |
 | `media` | files | path (new), original_name (new), mime (new), size (new), alt (new), owner_type (new), owner_id (new), field (new) | every PocketBase file field (covers, galleries, avatars, images) becomes a media row; the file moves to $APP_DATA_DIR/media/ |
-| `users` | users | email, name, verified, password_hash ← password, avatar_media_id ← avatar, locale, pd_consent_version, marketing_opt_in, token_key ← tokenKey | buyers, authors, vendors, partners; the bcrypt hash and tokenKey are kept (sessions sign with it; rotating it ends them), emailVisibility is dropped |
+| `users` | users | email, name, verified, password_hash ← password, avatar_media_id ← avatar, locale, pd_consent_version, marketing_opt_in, token_key ← tokenKey | buyers, authors, vendors, partners; the bcrypt hash and tokenKey are kept (old passwords keep working; a PocketBase session is a PocketBase JWT and ends at the cut-over, the user signs in again), emailVisibility is dropped |
 | `user_roles` | user_roles | user_id ← user, role, status, granted_by, note |  |
 | `role_applications` | role_applications | user_id ← user, role, status, message, store_name, store_slug, website, decided_by, decided_at, decision_note |  |
 | `storefronts` | storefronts | code, hosts, commerce_mode, region, countries, currency, default_locale, locales, tax_display, modules, enabled_providers, brand, order_number_prefix |  |
@@ -144,7 +147,7 @@ the contract schemas.
 | `serve --http` | `serve --host --port` |
 | `migrate` (auto) | `migrate`, `db:seed` (first admin, taxonomy, default storefront) |
 | `superuser upsert` | `admin:user <email>` |
-| -- | `pb:import <pb_data> [--locale]` |
+| -- | `pb:import <pb_data> [--locale] [--files DIR]`, `pb:verify <pb_data> [--files DIR]` |
 | `role grant <email> <role>` | `role:grant <email> <role>` |
 | `seller vat <slug> yes\|no` | `seller:vat <slug> yes\|no` |
 | `seller add-member <slug> <email> [role]` | `seller:add-member <slug> <email> [role]` |
@@ -199,12 +202,118 @@ PocketBase binary serves the same screens in production until the cut-over.
 ```bash
 market-lgo migrate && market-lgo db:seed
 market-lgo pb:import /srv/market/pb_data            # read-only on pb_data
+market-lgo pb:verify /srv/market/pb_data            # exit 1 on any difference
 ```
 
 The import runs in one transaction and refuses a database that already has users, entries or
 orders. A row whose required relation points at a missing record is skipped and reported; an
-optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/media/` as
-`<recordId>-<file>` (media id `<recordId>-<field>`).
+optional dangling relation becomes NULL. Images are copied to `$APP_DATA_DIR/media/` as
+`<recordId>-<file>` (media id `<recordId>-<field>`). Release archives are copied from
+`pb_data/files` (or `--files`, the folder of `MARKET_FILES_DIR`) to the Laravel Go files folder
+(`MARKET_FILES_DIR`, default `$APP_DATA_DIR/files`), keeping the same relative path, which is what
+the `releases` rows and `/dl` use; nothing is copied with S3 (the bucket is shared as it is).
+
+`pb:verify` reads `pb_data/data.db` read-only and compares it with the new database: password
+hashes, counts of every table, every mapped column of every row (so a changed amount, status or
+reference is named), independent sums of every money column (`*_minor`, prices) grouped by status,
+currency and party, and the presence and size of every release file. Run it right after the import
+and before the first request: later logins (bcrypt rehash of an admin) and new orders are
+differences by design.
+
+## Cut-over runbook
+
+Rehearse it first with `scripts/rehearse-import.sh <market> <market-lgo>` (a fresh `pb_data` made
+by the PocketBase binary with the demo seed and the fake gateway: 10 orders over several buyers and
+sellers, a full refund, a chargeback, a frozen price, a free item, a guest order, payouts of a
+seller and a partner, webhook replays; then `pb:import` into SQLite and, with `REHEARSE_PG_URL`,
+PostgreSQL). It takes about 35 s and needs Python 3, `curl` and, for PostgreSQL, `psql`.
+
+**0. Before the day.**
+- Build `market-lgo` from the commit to deploy; run the rehearsal against a *copy* of the real
+  `pb_data` too (`pb:import` + `pb:verify` on a scratch database; no payments involved).
+- Prepare `/etc/market/market.env` for the new binary. Carry over **the same** secrets:
+  `MARKET_SESSION_SECRET`, `MARKET_DOWNLOAD_SECRET` (signed `/dl` links stay valid for their
+  10 minutes only if it is the same), `MARKET_YOOKASSA_*` and the other `MARKET_PAYMENT_*`,
+  `MARKET_PUBLIC_URL`, `MARKET_MAIL_*`/`MARKET_SMTP_*`, `MARKET_S3_*`, `MARKET_FILES_DIR`,
+  `MARKET_TRUSTED_PROXIES`. Add `APP_ENV=production`, `APP_KEY`, `APP_DATA_DIR`, `DB_CONNECTION`,
+  `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MARKET_OPERATOR_TOKEN`.
+- Create the new database and run `market-lgo migrate && market-lgo db:seed` against it.
+- Put the Caddy/proxy change ready: same upstream address or a new one, request bodies of 513 MB
+  on `POST /seller/items/*/releases`, the payment provider's webhook URL
+  `/hooks/pay/{provider}` is unchanged (same path on both binaries).
+
+**1. Maintenance window and backup.**
+- Switch the edge to a maintenance page (or stop the proxy upstream) so that no order is created
+  during the copy. Stop PocketBase gracefully (`systemctl stop market`, SIGTERM) so the WAL is
+  checkpointed; a hot copy of `data.db` is not a backup.
+- Back up the whole `pb_data` (`data.db`, `files/`, `storage/`, `mail/`, and the folder of
+  `MARKET_FILES_DIR` if it is elsewhere): `tar --zstd -cf pb_data-$(date +%F).tar.zst pb_data`,
+  copy it off the host (external storage in the same jurisdiction), check it extracts. This copy
+  is also the rollback point.
+
+**2. Import and verify (before serving).**
+```bash
+cd /var/lib/market-lgo
+sudo -u market env $(cat /etc/market/market.env | xargs) market-lgo pb:import /var/lib/market/pb_data
+sudo -u market env $(cat /etc/market/market.env | xargs) market-lgo pb:verify /var/lib/market/pb_data
+```
+Every line must read `ok`; any `FAIL` stops the cut-over (the new database is disposable: drop it,
+fix, redo). Note the reported skipped rows (dangling required relations) and decide for each.
+Compare the counts printed with the figures of the last PocketBase finance page of the operator.
+
+**3. Switch.**
+- Start `market-lgo serve` (systemd unit `ExecStart=.../market-lgo serve --host 127.0.0.1 --port 8090`,
+  `ProtectSystem=strict` with `ReadWritePaths` for the data folder and the files folder).
+- Smoke before opening: `/healthz`, `/`, `/catalog`, sign in as the operator at `/admin` with the
+  old superuser password (the bcrypt hash is carried over), one buyer sign-in, `/account/orders`.
+- Point the proxy at it and remove the maintenance page. In the payment provider's dashboard the
+  webhook URL stays; check that a test event answers 200 (`duplicate: true` for an old one).
+- What changes for people: **everyone is signed out once** (a PocketBase session is a PocketBase JWT;
+  the new binary signs its own tokens, so users sign in again with the same password or a magic
+  link); the admin panel is `/admin` instead of `/_/`; old `/api/files/<collection>/<id>/<file>`
+  image URLs answer `301` to `/media/<id>-<file>`; `/api/collections/...` is gone (it was locked).
+- Watch the first hour: `journalctl -u market`, new orders and webhooks (`payment_events`),
+  the outbox draining, the mail journal (`mail_events`).
+
+**4. Rollback.** `pb:import` never writes to `pb_data` (checked by the rehearsal: the hash of
+`data.db` and `files/` is the same afterwards, and the PocketBase binary started on the same
+`pb_data` renders all 80 compared pages as before).
+- To go back at any time: stop `market-lgo`, start `cmd/market` (from `e3dce04` or the released
+  PocketBase binary of that line) on the same `pb_data`, restore the proxy and, if it moved, the
+  webhook URL. Users sign in again once more.
+- **Orders, payments, refunds, payouts, reviews, signups taken by `market-lgo` after the switch
+  exist only in its database.** Rolling back after the first new order loses them unless you
+  re-apply them by hand: export them first (`orders`, `payments`, `refunds`, `payouts`, `users`
+  created after the switch; for the money reconcile with the provider's dashboard) and re-enter or
+  script them into PocketBase. A refund or chargeback that arrives for an order made on the new
+  side will not find it on the old one. Decide the point of no return in advance: the first
+  paid order on the new binary, or after the first day of clean reconciliation.
+- Keep the PocketBase binary, its unit and the `pb_data` backup for at least 14 days.
+
+**5. After.** Reconcile with the provider (sum of succeeded payments of the day, refunds), keep
+the old `pb_data` read-only, and do the removal below only when no rollback is wanted any more.
+
+## Removal and rename (after the cut-over)
+
+Only after the 15.12.2026 StorEEE launch is stable, and a separate series of commits (each green):
+
+1. Delete `cmd/market`, `internal/platform/pb`, `internal/migrations` and the PocketBase-only
+   packages that nothing else imports (such as `metrics/dbxmetrics`, the `crmhost` reader and the PocketBase
+   test helpers; `go build ./...` shows what is left), then `go mod tidy` to drop `github.com/pocketbase/pocketbase` and
+   `pocketbase/dbx` and the transitive dependencies. `internal/pbimport` and its use of a plain
+   SQLite read of `pb_data` stay (no PocketBase module needed): old installs can still migrate.
+2. Rename `cmd/market-lgo` to `cmd/market` and the binary to `market` (Makefile, `deploy/`
+   systemd unit, `scripts/*.sh`, README, HANDOFF, docs); `deploy/market.service` loses
+   `--dir pb_data` and gets the Laravel Go start line.
+3. CI: one binary. `ci.yml` keeps the SQLite and PostgreSQL smokes and the Windows smoke of the
+   renamed binary; the PocketBase build and the PocketBase half of the smokes go away. The
+   rehearsal needs a PocketBase binary: keep `scripts/rehearse-import.sh` working by building the
+   last PocketBase commit (`e3dce04`'s line) in the job, or move it to a scheduled job; do not
+   delete it while old `pb_data` installs exist.
+4. Docs: this file becomes the history of the migration plus the import chapter; `AGENTS.md`,
+   `HANDOFF.md` and the CLI table lose the PocketBase column; `CHANGELOG.md` gets a breaking-change
+   entry (binary name, data directory, admin URL, sessions).
+5. Tag nothing without the owner; the removal commit does not deploy anything.
 
 ## Deviations from the schemas
 
@@ -226,6 +335,16 @@ optional dangling relation becomes NULL. Files are copied to `$APP_DATA_DIR/medi
 - Rows start at `version` 1 (PocketBase's `status_version` started at 0).
 - `SEED_DEMO=true` seeds the placeholder catalog with the items on sale (PocketBase seeded them
   freeze_only).
+- Sessions: a PocketBase session is a PocketBase JWT; the cabinets of Laravel Go sign their own
+  `v1.<id>.<exp>.<mac>` token, so every user signs in again once at the cut-over (same password,
+  magic links work as before). `pb:import` carries the password hashes and `tokenKey`.
+- Old `/api/files/<collection>/<id>/<file>` image URLs (mail, bookmarks, search indexes) answer
+  `301` to `/media/<id>-<file>` (`internal/admin` support routes).
+- `market user password` on PocketBase needs 16+ characters while the demo seed accounts have 10+;
+  the rehearsal uses 16+ for the accounts it adds. Imported hashes work whatever their length.
+- "Newest" ordering: unpublished entries sort after the published ones on both databases
+  (`NULLS LAST`; PostgreSQL would put NULL first), and items created in the same millisecond have
+  no defined order between them (the demo seed does this; real catalogs do not).
 - Media of items (covers, galleries) are files in `$APP_DATA_DIR/media` served at `/media/<file>`
   (PocketBase served `/api/files/...`); `db:seed` adds the placeholder legal/info pages that
   PocketBase seeded in a migration (pb:import replaces them).

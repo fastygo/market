@@ -37,7 +37,7 @@ table("users", "users", [
     ("password_hash", "ntext", "password", ""), ("avatar_media_id", "media", "avatar", ""),
     ("locale", "text", None, ""), ("pd_consent_version", "text", None, ""),
     ("marketing_opt_in", "bool", None, ""), ("token_key", "text", "tokenKey", ""),
-], note="buyers, authors, vendors, partners; the bcrypt hash and tokenKey are kept (sessions sign with it; rotating it ends them), emailVisibility is dropped")
+], note="buyers, authors, vendors, partners; the bcrypt hash and tokenKey are kept (old passwords keep working; a PocketBase session is a PocketBase JWT and ends at the cut-over, the user signs in again), emailVisibility is dropped")
 
 table("user_roles", "user_roles", [
     ("user_id", "own:users", None, ""), ("role", "text", None, ""), ("status", "text", None, ""),
